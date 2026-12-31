@@ -5,6 +5,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BoardSessionTest {
+    @Test fun quadraUndoReturnsControlToRedAfterCpuReplies() {
+        val match = QuadraMatch()
+        val start = match.current
+        repeat(4) { match.play(match.current.legalMoves().first()) }
+        match.undo(cpu = false)
+        assertEquals(3, match.current.moveCount)
+        match.undo(cpu = true)
+        assertEquals(start, match.current)
+    }
+
     @Test fun revisitingAnExistingMovePreservesTheLineUntilAnAlternativeIsPlayed() {
         val session = BoardSession()
         fun play(uci: String) = session.play(session.current.state.legalMoves().single {

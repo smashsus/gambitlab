@@ -44,7 +44,7 @@ fun GambitLabRoot(state: AppState) {
     val scope = rememberCoroutineScope()
     val light = state.settings.theme == "light"
 
-    var screen by remember { mutableStateOf("board") }
+    var screen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("board") }
     var openGameId by remember { mutableStateOf<String?>(null) }
     var importSignal by remember { mutableIntStateOf(0) }
     var trainTab by remember { mutableStateOf("puzzles") }
@@ -174,7 +174,6 @@ fun GambitLabRoot(state: AppState) {
                     val subtitle = when (screen) {
                         "play" -> "Spar with free bots · 500 to 2300"
                         "stats" -> "Results, accuracy and openings"
-                        "fourplayer" -> "Free-for-all on the 14×14 corner-cut board"
                         "settings" -> "Profile, engine, board and data"
                         "about" -> "Version, license and credits"
                         else -> null

@@ -35,14 +35,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.smashsus.gambitlab.core.BLACK
@@ -73,7 +71,6 @@ val BoardPalettes = listOf(
 
 fun paletteFor(index: Int): BoardPalette = BoardPalettes[index.coerceIn(0, BoardPalettes.lastIndex)]
 
-private val FP_GLYPHS = arrayOf("", "\u265F", "\u265E", "\u265D", "\u265C", "\u265B", "\u265A")
 val FP_UI = listOf(
     Color(0xFFE8604C), Color(0xFF4C8DE8), Color(0xFFE8B93F), Color(0xFF4DB86B)
 )
@@ -199,6 +196,7 @@ private fun DrawScope.drawStdSquareStroke(cs: Float, sq: Int, flipped: Boolean, 
 @Composable
 fun FourPlayerBoard(
     state: FourPlayerState,
+    vsBots: Boolean,
     modifier: Modifier = Modifier,
     selected: Int? = null,
     legalTargets: Set<Int> = emptySet(),
@@ -209,7 +207,7 @@ fun FourPlayerBoard(
         modifier = modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF120E0A))
+            .background(PanelInk)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     val cell = size.width / FP_SIZE.toFloat()
@@ -260,33 +258,31 @@ fun FourPlayerBoard(
                     )
                 }
             }
+            for (sq in board.indices) {
+                val p = board[sq]
+                if (p == 0) continue
+                drawPiece(fpTypeOf(p), true, fpCol(sq) * cs, fpRow(sq) * cs, cs, FP_UI[fpColorOf(p)])
+            }
         }
-        val density = LocalDensity.current
-        val fontSize = with(density) { (cell * 0.82f).toSp() }
-        for (sq in 0 until FP_SIZE * FP_SIZE) {
-            val p = board[sq]
-            if (p == 0) continue
-            val r = fpRow(sq)
-            val c = fpCol(sq)
-            val color = FP_UI[fpColorOf(p).coerceIn(0, 3)]
-            Box(
-                modifier = Modifier
-                    .offset(x = cell * c, y = cell * r)
-                    .size(cell),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = FP_GLYPHS[fpTypeOf(p)],
-                    style = TextStyle(
-                        fontSize = fontSize,
-                        color = color,
-                        fontWeight = FontWeight.Normal,
-                        lineHeight = fontSize,
-                        shadow = Shadow(color = Color(0xEE000000), offset = Offset(0f, 1.5f), blurRadius = 3f)
-                    ),
-                    maxLines = 1,
-                    softWrap = false
-                )
+        val corners = listOf(Alignment.TopStart, Alignment.TopEnd, Alignment.BottomEnd, Alignment.BottomStart)
+        corners.forEachIndexed { side, corner ->
+            val alive = state.isActive(side)
+            val active = if (state.winner >= 0) state.winner == side else state.turn == side
+            val color = if (alive) FP_UI[side] else CreamDim
+            val label = when {
+                !alive -> "Out"
+                state.winner == side -> "Winner"
+                state.isInCheck(side) -> "Check"
+                vsBots -> if (side == 0) "You" else "CPU"
+                else -> "${board.count { fpColorOf(it) == side }} pcs"
+            }
+            Column(Modifier.align(corner).size(cell * 3)
+                .background(if (active) color.copy(alpha = 0.21f) else PanelInk)
+                .border(if (active) 2.dp else 1.dp, if (active) color else Hairline),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(com.smashsus.gambitlab.core.FP_COLOR_NAMES[side], color = color,
+                    style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(label, color = Cream, style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
         }
     }

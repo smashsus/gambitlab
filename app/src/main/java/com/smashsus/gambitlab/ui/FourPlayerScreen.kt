@@ -1,310 +1,192 @@
 package com.smashsus.gambitlab.ui
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.smashsus.gambitlab.core.FP_BLUE
-import com.smashsus.gambitlab.core.FP_COLOR_NAMES
-import com.smashsus.gambitlab.core.FP_GREEN
-import com.smashsus.gambitlab.core.FP_RED
-import com.smashsus.gambitlab.core.FP_YELLOW
-import com.smashsus.gambitlab.core.FourPlayerState
-import com.smashsus.gambitlab.core.FpMove
-import com.smashsus.gambitlab.core.KING
-import com.smashsus.gambitlab.core.PAWN
-import com.smashsus.gambitlab.core.QUEEN
-import com.smashsus.gambitlab.core.ROOK
-import com.smashsus.gambitlab.core.KNIGHT
-import com.smashsus.gambitlab.core.BISHOP
-import com.smashsus.gambitlab.core.fpColorOf
-import com.smashsus.gambitlab.core.fpTypeOf
+import com.smashsus.gambitlab.core.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlin.random.Random
 
-private fun fpPieceValue(type: Int): Int = when (type) {
-    PAWN -> 100
-    KNIGHT -> 320
-    BISHOP -> 330
-    ROOK -> 500
-    QUEEN -> 900
-    KING -> 20000
-    else -> 0
+private fun pickFpBotMove(state: FourPlayerState): FpMove? {
+    val forward = fpForward(state.turn)
+    val values = intArrayOf(0, 100, 320, 330, 500, 900, 20000)
+    return state.legalMoves().maxByOrNull { m ->
+        val r = fpRow(m.to)
+        val c = fpCol(m.to)
+        var score = Random.nextInt(30) + values[fpTypeOf(state.board[m.to])] * 10
+        score += (7 - abs(r - 6.5) - abs(c - 6.5)).toInt() * 2
+        if (fpTypeOf(state.board[m.from]) == PAWN) {
+            if ((if (forward[0] != 0) r else c) == fpPromotionLine(state.turn)) score += 7000
+            score += 6 * (forward[0] * (r - fpRow(m.from)) + forward[1] * (c - fpCol(m.from)))
+        }
+        score
+    }
 }
 
-/** Greedy 1-ply bot: prefers captures and promotes, otherwise nudges pieces toward the centre. */
-private fun pickFpBotMove(state: FourPlayerState, color: Int, rng: Random): FpMove? {
-    val moves = state.legalMoves()
-    if (moves.isEmpty()) return null
-    val forward = com.smashsus.gambitlab.core.fpForward(color)
-    val promoLine = com.smashsus.gambitlab.core.fpPromotionLine(color)
-    var best: FpMove? = null
-    var bestScore = Int.MIN_VALUE
-    for (m in moves) {
-        var score = rng.nextInt(0, 30)
-        val victim = state.board[m.to]
-        if (victim != 0 && fpColorOf(victim) != color) {
-            score += fpPieceValue(fpTypeOf(victim)) * 10
-            if (fpTypeOf(victim) == KING) score += 100000
-        }
-        val mover = state.board[m.from]
-        if (mover != 0) {
-            val tr = m.to / 14
-            val tc = m.to % 14
-            score += (7 - kotlin.math.abs(tr - 6.5) - kotlin.math.abs(tc - 6.5)).toInt() * 2
-            if (fpTypeOf(mover) == PAWN) {
-                val onLine = if (forward[0] != 0) tr == promoLine else tc == promoLine
-                if (onLine) score += 7000
-                score += forward[0] * (tr - m.from / 14) * 6 + forward[1] * (tc - m.from % 14) * 6
-            }
-        }
-        if (score > bestScore) {
-            bestScore = score
-            best = m
+internal class QuadraMatch {
+    val positions = mutableStateListOf(FourPlayerState.initial())
+    val current get() = positions.last()
+
+    fun play(move: FpMove) { positions.add(current.applyMove(move).resolve()) }
+
+    fun undo(cpu: Boolean) {
+        while (positions.size > 1) {
+            positions.removeAt(positions.lastIndex)
+            if (!cpu || current.turn == FP_RED) break
         }
     }
-    return best
+
+    companion object {
+        // Save only played moves; replay restores the same CPU choices after rotation.
+        val saver = Saver<QuadraMatch, IntArray>(
+            save = { match -> match.positions.drop(1).map {
+                val move = requireNotNull(it.lastMove)
+                move.from * FP_SQUARES + move.to
+            }.toIntArray() },
+            restore = { moves -> QuadraMatch().apply {
+                moves.forEach { play(FpMove(it / FP_SQUARES, it % FP_SQUARES)) }
+            } }
+        )
+    }
 }
 
 @Composable
 fun FourPlayerScreen() {
-    var game by remember { mutableStateOf(FourPlayerState.initial()) }
-    var history by remember { mutableStateOf(listOf<FourPlayerState>()) }
-    var log by remember { mutableStateOf(listOf<String>()) }
-    var selected by remember { mutableStateOf<Int?>(null) }
-    var vsBots by remember { mutableStateOf(false) }
-    var aiThinking by remember { mutableStateOf(false) }
+    var match by rememberSaveable(stateSaver = QuadraMatch.saver) { mutableStateOf(QuadraMatch()) }
+    var cpu by rememberSaveable { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf("") }
+    val game = match.current
+    val over = game.winner >= 0
+    val thinking = cpu && !over && game.turn != FP_RED
+    var selected by remember(game) { mutableStateOf<Int?>(null) }
+    val options = remember(game, selected) { selected?.let(game::legalMovesFrom).orEmpty() }
+    val accent = FP_UI[if (over) game.winner else game.turn]
 
-    val current = game
-    val over = current.winner >= 0
-    val humanTurn = !vsBots || current.turn == FP_RED
-
-    fun play(mv: FpMove) {
-        val st = game
-        val notation = st.notation(mv)
-        val next = st.applyMove(mv).resolve()
-        history = history + st
-        log = log + "${FP_COLOR_NAMES[st.turn].take(1)}: $notation"
-        game = next
-        selected = null
+    LaunchedEffect(game, thinking, dialog) {
+        if (thinking && dialog.isEmpty()) {
+            delay(450)
+            val move = withContext(Dispatchers.Default) { pickFpBotMove(game) }
+            if (move != null && match.current === game) match.play(move)
+        }
     }
 
-    // Bot turns
-    LaunchedEffect(current.moveCount, current.turn, vsBots, over) {
-        if (!vsBots || over || current.turn == FP_RED) return@LaunchedEffect
-        selected = null
-        aiThinking = true
-        delay(350)
-        val chosen = withContext(Dispatchers.Default) {
-            pickFpBotMove(game, game.turn, Random)
-        }
-        if (chosen != null && game.moveCount == current.moveCount) {
-            play(chosen)
-        }
-        aiThinking = false
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp)
-    ) {
-        Spacer(Modifier.height(4.dp))
-        // Turn banner
-        AccentCard(accent = if (over) MaterialTheme.colorScheme.secondary else FP_UI[current.turn]) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        when {
-                            over -> "${FP_COLOR_NAMES[current.winner.coerceIn(0, 3)]} wins!"
-                            over.not() && current.note.isNotBlank() -> current.note
-                            else -> "${FP_COLOR_NAMES[current.turn]} to move"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        color = if (over) MaterialTheme.colorScheme.secondary else FP_UI[current.turn]
-                    )
-                    Text(
-                        when {
-                            over -> "Last player standing · ${current.moveCount} moves played"
-                            aiThinking -> "${FP_COLOR_NAMES[current.turn]} (CPU) is thinking…"
-                            current.isInCheck(current.turn) -> "${FP_COLOR_NAMES[current.turn]} is in check!"
-                            vsBots -> "You are Red. CPU controls Blue, Yellow and Green."
-                            else -> "Pass the device to ${FP_COLOR_NAMES[current.turn]} · move ${current.moveCount + 1}"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Pill("${current.moveCount} plies", MaterialTheme.colorScheme.onSurfaceVariant)
+    val board: @Composable (Modifier) -> Unit = { modifier ->
+        FourPlayerBoard(game, cpu, modifier, selected, options.map { it.to }.toSet()) { square ->
+            if (!over && !thinking) {
+                val move = options.firstOrNull { it.to == square }
+                if (move != null) match.play(move)
+                else selected = square.takeIf { it != selected && fpColorOf(game.board[it]) == game.turn }
             }
-            Spacer(Modifier.height(10.dp))
-            // Player status chips
+        }
+    }
+    val status: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).background(accent, CircleShape))
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
+                val player = FP_COLOR_NAMES[game.turn]
+                Text(when {
+                    over -> "${FP_COLOR_NAMES[game.winner]} wins!"
+                    game.isInCheck(game.turn) -> "$player in check"
+                    thinking -> "$player is thinking…"
+                    cpu -> "Your move · Red"
+                    else -> "$player to move"
+                }, style = MaterialTheme.typography.titleLarge)
+                Text(game.note.ifBlank { "${game.activeColors().size} players left  ·  ${game.moveCount} moves" },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton({ dialog = "rules" }) { Icon(Icons.Default.Info, "Quadra rules") }
+        }
+    }
+    val controls: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+            val strip = rememberLazyListState()
+            LaunchedEffect(game.moveCount) {
+                if (game.moveCount > 0) strip.scrollToItem(game.moveCount - 1)
+            }
+            val history = match.positions.toList()
+            LazyRow(Modifier.fillMaxWidth().height(46.dp), state = strip,
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (game.moveCount == 0) item {
+                    Text("Red  →  Blue  →  Yellow  →  Green", style = MaterialTheme.typography.bodyMedium)
+                }
+                itemsIndexed(history.drop(1)) { index, after ->
+                    val before = history[index]
+                    val notation = remember(after) { before.notation(requireNotNull(after.lastMove)) }
+                    Pill("${index + 1}. $notation", FP_UI[before.turn])
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (cpu) "Vs CPUs · You play Red" else "Pass & play", Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall)
+                TextButton({ dialog = "mode" }) { Text("Change") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (c in 0..3) {
-                    val active = current.isActive(c)
-                    val checking = active && current.isInCheck(c)
-                    val label = buildString {
-                        append(FP_COLOR_NAMES[c].take(1))
-                        if (!active) append(" ✕")
-                        if (c == current.turn && !over) append(" ●")
-                    }
-                    ChoiceChip(
-                        text = label,
-                        selected = c == current.turn && !over,
-                        onClick = {},
-                        accent = FP_UI[c]
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        val selectedColor = selected?.let { sq -> current.board[sq].takeIf { it != 0 }?.let { fpColorOf(it) } }
-        val legalTargets = remember(selected, current) {
-            val sel = selected
-            if (sel == null || selectedColor != current.turn) emptySet()
-            else current.legalMoves().filter { it.from == sel }.map { it.to }.toSet()
-        }
-        FourPlayerBoard(
-            state = current,
-            modifier = Modifier.fillMaxWidth(),
-            selected = selected,
-            legalTargets = legalTargets,
-            onSquareTap = { sq ->
-                if (over || aiThinking || !humanTurn) return@FourPlayerBoard
-                val st = game
-                val sel = selected
-                if (sel == null) {
-                    val p = st.board[sq]
-                    if (p != 0 && fpColorOf(p) == st.turn) selected = sq
-                } else if (sel == sq) {
-                    selected = null
-                } else {
-                    val mv = st.legalMoves().firstOrNull { it.from == sel && it.to == sq }
-                    if (mv != null) {
-                        play(mv)
-                    } else {
-                        val p = st.board[sq]
-                        selected = if (p != 0 && fpColorOf(p) == st.turn) sq else null
-                    }
-                }
-            }
-        )
-        Spacer(Modifier.height(10.dp))
-
-        // Controls
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            TonalPill(
-                text = "Undo",
-                onClick = {
-                    if (history.isNotEmpty()) {
-                        game = history.last()
-                        history = history.dropLast(1)
-                        log = log.dropLast(1)
-                        selected = null
-                    }
-                },
-                enabled = history.isNotEmpty() && !aiThinking,
-                modifier = Modifier.weight(1f)
-            )
-            TonalPill(
-                text = "New game",
-                onClick = {
-                    game = FourPlayerState.initial()
-                    history = emptyList()
-                    log = emptyList()
-                    selected = null
-                    aiThinking = false
-                },
-                enabled = !aiThinking,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-
-        InfoCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Play against CPUs", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Red is yours; Blue, Yellow and Green are greedy bots. Undo steps back one move.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = vsBots,
-                    onCheckedChange = {
-                        vsBots = it
-                        game = FourPlayerState.initial()
-                        history = emptyList()
-                        log = emptyList()
-                        selected = null
-                    }
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        if (log.isNotEmpty()) {
-            InfoCard {
-                Text("Move history", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    log.chunked(4).joinToString("\n") { it.joinToString("   ") },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                TonalPill("Undo", { match.undo(cpu) }, Modifier.weight(1f), game.moveCount > 0, Icons.Default.Undo)
+                PillButton("New game", { dialog = "restart" }, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
         }
-
-        InfoCard {
-            Text("How Quadra works", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            val notes = listOf(
-                "14×14 board with the four 3×3 corners removed — 160 playable squares.",
-                "Red (top) → Blue (right) → Yellow (bottom) → Green (left) move clockwise.",
-                "Each army starts with a standard 16-piece set. No castling, no en passant.",
-                "Pawns advance clockwise, capture diagonally forward, may double-step from their start line and auto-promote to a queen on their 8th rank.",
-                "If a player has no legal move when their turn arrives (checkmate or stalemate), they are eliminated and their pieces leave the board.",
-                "The last player standing wins. Kings can be captured — protect yours."
-            )
-            notes.forEach { n ->
-                Row(Modifier.padding(vertical = 2.dp)) {
-                    Text("•", color = FP_UI[0], style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.width(6.dp))
-                    Text(n, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val landscape = maxWidth > maxHeight && maxWidth >= 520.dp
+        if (landscape) {
+            val side = minOf(maxHeight, maxWidth - 218.dp)
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                board(Modifier.size(side))
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { status(); controls() }
+            }
+        } else {
+            val side = minOf(maxWidth, (maxHeight - 220.dp).coerceAtLeast(minOf(maxWidth, 330.dp)))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                status()
+                board(Modifier.size(side))
+                controls()
             }
         }
-        Spacer(Modifier.height(24.dp))
+    }
+    if (dialog.isNotEmpty()) {
+        val rules = dialog == "rules"
+        val mode = dialog == "mode"
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text(when {
+            rules -> "How to play Quadra"
+            mode -> if (cpu) "Switch to pass & play?" else "Play against CPUs?"
+            else -> "Start a new game?"
+        }) }, text = {
+            Text(when {
+                rules -> "Red starts at the top. Turns go clockwise: Red, Blue, Yellow, Green. Tap a piece and then a highlighted square.\n\nPawns move toward the opposite side and promote to queens on their eighth rank. No castling or en passant.\n\nLosing a king or having no legal move eliminates that army. The last player standing wins."
+                mode && !cpu -> "Start a new game as Red against three computer opponents."
+                mode -> "Start a new game with four people sharing this device."
+                else -> "This clears the current board and move history."
+            })
+        }, confirmButton = {
+            TextButton({
+                if (!rules) {
+                    if (mode) cpu = !cpu
+                    match = QuadraMatch()
+                }
+                dialog = ""
+            }) { Text(if (rules) "Close" else "Start game") }
+        }, dismissButton = { if (!rules) TextButton({ dialog = "" }) { Text("Cancel") } })
     }
 }

@@ -30,7 +30,7 @@ private val figures = listOf(
         "M20 19 L24 28 L28 19 M10 32 Q24 26 38 32 M11 36 Q24 31 37 36 M10 40 Q24 35 38 40")
 )
 
-internal fun DrawScope.drawPiece(type: Int, white: Boolean, x: Float, y: Float, cell: Float) {
+internal fun DrawScope.drawPiece(type: Int, white: Boolean, x: Float, y: Float, cell: Float, team: Color? = null) {
     val figure = figures[type - 1]
     val ink = Color(0xFF171517)
     val ivory = Color(0xFFFFFCF4)
@@ -38,8 +38,8 @@ internal fun DrawScope.drawPiece(type: Int, white: Boolean, x: Float, y: Float, 
         translate(x, y)
         scale(cell / 48f, cell / 48f, Offset.Zero)
     }) {
-        drawPath(figure.body, if (white) ivory else ink)
-        drawPath(figure.body, ink, style = Stroke(1.8f, join = StrokeJoin.Round))
+        drawPath(figure.body, team ?: if (white) ivory else ink)
+        drawPath(figure.body, ink, style = Stroke(if (team == null) 1.8f else 2.4f, join = StrokeJoin.Round))
         drawPath(figure.lines, if (white) ink else ivory, style = Stroke(1.55f, cap = StrokeCap.Round))
     }
 }
