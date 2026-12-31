@@ -58,6 +58,7 @@ import com.smashsus.gambitlab.core.Pgn
 import com.smashsus.gambitlab.data.AppGraph
 import com.smashsus.gambitlab.data.AppState
 import com.smashsus.gambitlab.data.ChessComClient
+import com.smashsus.gambitlab.data.LichessClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -315,10 +316,12 @@ private fun ImportDialog(
     val store = AppGraph.store
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val client = remember { ChessComClient() }
+    val lichessClient = remember { LichessClient() }
 
     var tab by remember { mutableStateOf("chesscom") }
     var username by remember { mutableStateOf(state.settings.username) }
     var months by remember { mutableStateOf(6) }
+    var maxLichess by remember { mutableStateOf(50) }
     var autoAnalyze by remember { mutableStateOf(state.settings.autoAnalyzeOnImport) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -345,14 +348,22 @@ private fun ImportDialog(
                         Icon(Icons.Default.Close, contentDescription = "Close")
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChoiceChip("Chess.com account", tab == "chesscom", { if (!busy) tab = "chesscom" })
-                    ChoiceChip("Paste PGN", tab == "pgn", { if (!busy) tab = "pgn" })
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    ChoiceChip("Chess.com", tab == "chesscom", { if (!busy) tab = "chesscom"; result = "" })
+                    ChoiceChip("Lichess", tab == "lichess", { if (!busy) tab = "lichess"; result = "" }, accent = Amber)
+                    ChoiceChip("Paste PGN", tab == "pgn", { if (!busy) tab = "pgn"; result = "" })
                 }
 
-                if (tab == "chesscom") {
+                if (tab == "chesscom" || tab == "lichess") {
+                    val isChessCom = tab == "chesscom"
                     Text(
-                        "Fetches public games from the Chess.com API for the given username. Newest months first.",
+                        if (isChessCom)
+                            "Fetches public games from the Chess.com API for the given username. Newest months first."
+                        else
+                            "Fetches public standard games from the Lichess export API for the given username, newest first.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -365,14 +376,23 @@ private fun ImportDialog(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         enabled = !busy,
-                        label = { Text("Chess.com username") },
+                        label = { Text(if (isChessCom) "Chess.com username" else "Lichess username") },
                         placeholder = { Text("e.g. hikaru") },
                         shape = RoundedCornerShape(14.dp)
                     )
-                    Text("Months back", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(1, 3, 6, 12).forEach { m ->
-                            ChoiceChip("$m", months == m, { if (!busy) months = m })
+                    if (isChessCom) {
+                        Text("Months back", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(1, 3, 6, 12).forEach { m ->
+                                ChoiceChip("$m", months == m, { if (!busy) months = m })
+                            }
+                        }
+                    } else {
+                        Text("Max games", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(20, 50, 100).forEach { m ->
+                                ChoiceChip("$m", maxLichess == m, { if (!busy) maxLichess = m })
+                            }
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -398,28 +418,29 @@ private fun ImportDialog(
                             val name = username.trim()
                             if (name.isBlank()) {
                                 isError = true
-                                result = "Enter a Chess.com username first."
+                                result = "Enter a ${if (isChessCom) "Chess.com" else "Lichess"} username first."
                                 return@Button
                             }
                             busy = true
                             isError = false
                             result = ""
-                            status = "Contacting Chess.com…"
+                            status = if (isChessCom) "Contacting Chess.com…" else "Contacting Lichess…"
                             scope.launch {
                                 try {
                                     val res = withContext(Dispatchers.IO) {
-                                        client.importPlayerGames(name, months, 150) { msg ->
-                                            mainHandler.post { status = msg }
-                                        }
+                                        val onProgress: (String) -> Unit = { msg -> mainHandler.post { status = msg } }
+                                        if (isChessCom) client.importPlayerGames(name, months, 150, onProgress)
+                                        else lichessClient.importPlayerGames(name, maxLichess, onProgress)
                                     }
                                     val added = store.addGames(res.records)
                                     val ids = res.records.map { it.id }
                                     store.updateSettings { s -> s.copy(username = name) }
-                                    isError = added == 0 && res.records.isEmpty()
+                                    isError = added == 0 && res.records.isEmpty() && res.message.isNotBlank()
                                     result = buildString {
                                         append("Imported $added new game(s)")
                                         if (res.skipped > 0) append(" · skipped ${res.skipped} unsupported/Variant entries")
                                         if (res.message.isNotBlank()) append("\n").append(res.message)
+                                        if (added == 0 && res.message.isBlank()) append("\nAll of those games are already in your library.")
                                         if (autoAnalyze && added > 0) append("\nQueued for background analysis.")
                                     }
                                     if (autoAnalyze && added > 0) onImported(ids)
@@ -440,7 +461,7 @@ private fun ImportDialog(
                             CircularProgressIndicator(modifier = Modifier.width(18.dp).height(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(if (busy) "Importing…" else "Import from Chess.com")
+                        Text(if (busy) "Importing…" else if (isChessCom) "Import from Chess.com" else "Import from Lichess")
                     }
                     if (status.isNotBlank()) {
                         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)

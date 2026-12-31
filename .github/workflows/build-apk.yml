@@ -125,7 +125,7 @@ jobs:
           **Highlights**
           - Background analysis queue (WorkManager) — queue as many games as you like and keep using your phone; a notification fires when reports are ready.
           - Deep game reports — accuracy, ACPL, blunder / mistake / inaccuracy counts, phase scores, eval graph, key moments and best-move suggestions.
-          - Chess.com account import (public API) plus multi-game PGN paste, with bulk selection and batch analysis.
+          - Chess.com and Lichess account import (public APIs) plus multi-game PGN paste, with bulk selection and batch analysis.
           - 8 free sparring bots (500–2300), blindfold mode, 10 built-in tactics puzzles, 90 opening lines and classic opening traps.
           - 4-Player Quadra — a free-for-all variant on the 14×14 corner-cut board (pass-and-play or vs CPUs).
           - Explicit statistics dashboard — by color, time control and opening, accuracy trends, rating history and recent form.
@@ -142,7 +142,7 @@ jobs:
 
           **Notes**
           - Everything (games, reports, settings) is stored on-device; nothing is uploaded.
-          - Chess.com import only accesses public games through the official public API.
+          - Chess.com and Lichess import only access public games through their official public APIs.
           - Pure-Kotlin engine and clean-room codebase, licensed under GPL-3.0.
           EOF
           gh release create "$TAG" out/*.apk out/SHA256SUMS.txt \

@@ -131,18 +131,26 @@ fun HomeScreen(
         item {
             val q = state.queue
             val p = state.progress
-            if (p.running || q.isNotEmpty()) {
+            if (p.running || q.isNotEmpty() || unanalyzed.isNotEmpty()) {
                 AccentCard(accent = MaterialTheme.colorScheme.primary) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (p.running) "Analyzing in background" else "Analysis queue",
+                            when {
+                                p.running -> "Analyzing in background"
+                                q.isNotEmpty() -> "Analysis queue"
+                                else -> "Deep analysis ready"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
                         Pill(
-                            if (p.running) "${p.done}/${p.total} done" else "${q.size} queued",
+                            when {
+                                p.running -> "${p.done}/${p.total} done"
+                                q.isNotEmpty() -> "${q.size} queued"
+                                else -> "${unanalyzed.size} waiting"
+                            },
                             MaterialTheme.colorScheme.primary
                         )
                     }
@@ -161,9 +169,9 @@ fun HomeScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = when {
-                            p.running -> "${p.message} — move ${p.currentPly} of ${p.currentTotalPlies}"
-                            q.isNotEmpty() -> "${q.size} game(s) queued for deep analysis"
-                            else -> p.message
+                            p.running -> "${p.message} — position ${p.currentPly} of ${p.currentTotalPlies}"
+                            q.isNotEmpty() -> "${q.size} game(s) queued for deep analysis. Keep using the app or leave it in the background."
+                            else -> "${unanalyzed.size} game(s) not analyzed yet. Queue them for a deep report — a notification fires when they're ready."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -172,9 +180,17 @@ fun HomeScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { onEnqueue(if (unanalyzed.isNotEmpty()) unanalyzed else q) },
-                            enabled = !p.running
-                        ) { Text(if (p.running) "Working…" else "Analyze unanalyzed") }
-                        TextButton(onClick = onCancelQueue, enabled = !p.running || q.isNotEmpty()) {
+                            enabled = !p.running && (unanalyzed.isNotEmpty() || q.isNotEmpty())
+                        ) {
+                            Text(
+                                when {
+                                    p.running -> "Working…"
+                                    unanalyzed.isNotEmpty() -> "Analyze ${unanalyzed.size} game(s)"
+                                    else -> "Analyze queued"
+                                }
+                            )
+                        }
+                        TextButton(onClick = onCancelQueue, enabled = q.isNotEmpty() || p.running) {
                             Text("Clear queue")
                         }
                     }
@@ -188,7 +204,7 @@ fun HomeScreen(
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickAction("Import games", "Chess.com or PGN", Icons.Default.CloudDownload, Modifier.weight(1f)) { onGoTo("library_import") }
+                    QuickAction("Import games", "Chess.com, Lichess, PGN", Icons.Default.CloudDownload, Modifier.weight(1f)) { onGoTo("library_import") }
                     QuickAction("Play a bot", "8 free bots", Icons.Default.PlayArrow, Modifier.weight(1f)) { onGoTo("play") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

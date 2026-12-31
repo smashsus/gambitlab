@@ -14,6 +14,7 @@ Download the latest APK from the [releases page](https://github.com/smassus/gamb
 - **Deep game report** — per-move accuracy, centipawn loss, best/excellent/good/inaccuracy/mistake/blunder counts, phase accuracy (opening/middlegame/endgame), evaluation graph, key moments, and a move list you can step through on the board.
 - **Multi-game analysis** — select many games in the library and analyze them in one go; reports are stored per game.
 - **Chess.com import** — enter a username, pick how many months back, and import standard games via the public Chess.com API. Variants/Chess960 are skipped gracefully.
+- **Lichess import** — enter a username and max games (20/50/100) to pull public standard games from the Lichess export API.
 - **PGN import** — paste one or more PGN games; duplicates are skipped by id.
 - **Play** — 8 bots rated 500–2300 with distinct styles, undo, promotion picker, blindfold mode (toggle anytime), and optional "blindfold by default".
 - **4-Player Quadra** — 14×14 corner-cut board (160 playable squares), Red → Blue → Yellow → Green clockwise, standard 16-piece armies, clockwise pawns with double-step and automatic queen promotion, elimination on checkmate/stalemate, last player standing wins. Pass-and-play or vs three greedy CPUs (you are Red).
