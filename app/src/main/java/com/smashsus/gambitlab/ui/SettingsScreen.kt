@@ -43,7 +43,7 @@ import com.smashsus.gambitlab.data.AppGraph
 import com.smashsus.gambitlab.data.AppState
 
 @Composable
-fun SettingsScreen(state: AppState, onBack: () -> Unit) {
+fun SettingsScreen(state: AppState) {
     val store = AppGraph.store
     val s = state.settings
     var confirmClearGames by remember { mutableStateOf(false) }
@@ -55,11 +55,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
 
         // Profile
         SectionTitle("Player profile")
@@ -146,7 +142,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Dark theme", style = MaterialTheme.typography.bodyLarge)
-                    Text("Midnight palette or light paper palette", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Wood and charcoal panels, or light parchment", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
                     checked = s.theme != "light",
@@ -262,7 +258,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(28.dp))
     }
 
     if (confirmClearGames) {

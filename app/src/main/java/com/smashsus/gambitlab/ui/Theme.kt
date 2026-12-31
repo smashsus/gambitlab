@@ -7,101 +7,123 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// GambitLab palette: midnight navy, mint primary, amber secondary.
-val Mint = Color(0xFF5FE0B0)
-val MintDeep = Color(0xFF128C6B)
-val Amber = Color(0xFFF5C86B)
-val Sky = Color(0xFF8FB4FF)
-val Rose = Color(0xFFFF6B7A)
-val Coral = Color(0xFFFF9A62)
-val Night = Color(0xFF0A0E1A)
-val SurfaceDark = Color(0xFF121A2C)
-val SurfaceVariantDark = Color(0xFF1B2540)
-val OutlineDark = Color(0xFF2A3655)
-val TextLight = Color(0xFFE8ECF7)
-val TextMuted = Color(0xFF9AA7C7)
+// GambitLab palette: warm wood backdrop, charcoal panels, blue accent, cream text.
+val Blue = Color(0xFF58A6FF)
+val BlueBright = Color(0xFF74A7FF)
+val BlueDeep = Color(0xFF1766C2)
+val Gold = Color(0xFFD8A84E)
+val Cream = Color(0xFFF1EDE7)
+val CreamDim = Color(0xFFB3B0AA)
+val Panel = Color(0xFF14181D)
+val PanelRaised = Color(0xFF1F252C)
+val PanelInk = Color(0xFF0F1115)
+val Hairline = Color(0x26FFFFFF)
+val WoodDeep = Color(0xFF140F0B)
+val WoodMid = Color(0xFF221810)
+val WoodLight = Color(0xFF34251A)
+
+// Move classification colours.
+val BestGreen = Color(0xFFAFDE4D)
+val ExcellentGreen = Color(0xFF9FD356)
+val GoodGrey = Color(0xFF96AF8B)
+val InaccuracyYellow = Color(0xFFF7C045)
+val MistakeOrange = Color(0xFFE48F2A)
+val BlunderRed = Color(0xFFC93431)
+val BookBrown = Color(0xFF8D6E63)
+
+// Result colours (wins / draws / losses) and legacy aliases used across screens.
+val Mint = Color(0xFF5FAE62)
+val Sky = Blue
+val Rose = Color(0xFFD0524F)
+val Amber = Color(0xFFF7C045)
+val Coral = MistakeOrange
+val Night = Color(0xFF120E0A)
+val SurfaceDark = Panel
+val SurfaceVariantDark = PanelRaised
+val OutlineDark = Color(0xFF2E353E)
+val TextLight = Cream
+val TextMuted = CreamDim
 
 private val DarkScheme = darkColorScheme(
-    primary = Mint,
-    onPrimary = Color(0xFF04231A),
-    primaryContainer = Color(0xFF14382F),
-    onPrimaryContainer = Mint,
-    secondary = Amber,
-    onSecondary = Color(0xFF2A1F05),
-    secondaryContainer = Color(0xFF3A2E12),
-    onSecondaryContainer = Amber,
-    tertiary = Sky,
-    onTertiary = Color(0xFF0A1A33),
+    primary = Blue,
+    onPrimary = Color(0xFF06131F),
+    primaryContainer = Color(0xFF1B3350),
+    onPrimaryContainer = BlueBright,
+    secondary = Gold,
+    onSecondary = Color(0xFF1F1606),
+    secondaryContainer = Color(0xFF3A2D14),
+    onSecondaryContainer = Gold,
+    tertiary = BlueBright,
+    onTertiary = Color(0xFF08182E),
     tertiaryContainer = Color(0xFF1C2C4D),
-    onTertiaryContainer = Sky,
+    onTertiaryContainer = BlueBright,
     background = Night,
-    onBackground = TextLight,
-    surface = SurfaceDark,
-    onSurface = TextLight,
-    surfaceVariant = SurfaceVariantDark,
-    onSurfaceVariant = TextMuted,
-    outline = OutlineDark,
-    outlineVariant = Color(0xFF222F4D),
+    onBackground = Cream,
+    surface = Panel,
+    onSurface = Cream,
+    surfaceVariant = PanelRaised,
+    onSurfaceVariant = CreamDim,
+    outline = Color(0xFF5A6068),
+    outlineVariant = Color(0xFF2B323A),
     error = Rose,
-    onError = Color(0xFF2A070C),
+    onError = Color.White,
     errorContainer = Color(0xFF3A151C),
-    onErrorContainer = Rose,
-    surfaceContainer = Color(0xFF101728),
-    surfaceContainerHigh = Color(0xFF16203A),
-    surfaceContainerLow = Color(0xFF0D1322)
+    onErrorContainer = Color(0xFFFF9A96),
+    surfaceContainer = Color(0xFF101419),
+    surfaceContainerHigh = PanelRaised,
+    surfaceContainerHighest = Color(0xFF262D36),
+    surfaceContainerLow = Color(0xFF141A20),
+    surfaceContainerLowest = PanelInk
 )
 
 private val LightScheme = lightColorScheme(
-    primary = MintDeep,
+    primary = Color(0xFF1F6FD6),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD4F5E8),
-    onPrimaryContainer = Color(0xFF0A3D2E),
-    secondary = Color(0xFFA97A16),
+    primaryContainer = Color(0xFFDCE9FF),
+    onPrimaryContainer = Color(0xFF0B2E5C),
+    secondary = Color(0xFFA8792B),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFEFC9),
+    secondaryContainer = Color(0xFFF6E7C8),
     onSecondaryContainer = Color(0xFF453100),
     tertiary = Color(0xFF3E6BC9),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFDDE7FF),
     onTertiaryContainer = Color(0xFF102A5C),
-    background = Color(0xFFF2F5FB),
-    onBackground = Color(0xFF111827),
-    surface = Color.White,
-    onSurface = Color(0xFF111827),
-    surfaceVariant = Color(0xFFE6ECF7),
-    onSurfaceVariant = Color(0xFF4B5775),
-    outline = Color(0xFFB9C4DA),
-    outlineVariant = Color(0xFFD8E0EE),
-    error = Color(0xFFC5303F),
+    background = Color(0xFFF3EBDC),
+    onBackground = Color(0xFF1B1815),
+    surface = Color(0xFFFFFDF9),
+    onSurface = Color(0xFF1B1815),
+    surfaceVariant = Color(0xFFEFE6D6),
+    onSurfaceVariant = Color(0xFF5E574E),
+    outline = Color(0xFF8F8577),
+    outlineVariant = Color(0xFFE2D7C5),
+    error = Color(0xFFC0392B),
     onError = Color.White,
     errorContainer = Color(0xFFFBD9DD),
     onErrorContainer = Color(0xFF5C0A14),
-    surfaceContainer = Color(0xFFF7F9FD),
-    surfaceContainerHigh = Color(0xFFE9EEF8),
-    surfaceContainerLow = Color(0xFFFFFFFF)
+    surfaceContainer = Color(0xFFF7F0E3),
+    surfaceContainerHigh = Color(0xFFFFFDF9),
+    surfaceContainerHighest = Color(0xFFEDE2CF),
+    surfaceContainerLow = Color(0xFFFBF6EC),
+    surfaceContainerLowest = Color(0xFFFFFFFF)
 )
 
-val Serif = FontFamily.Serif
-val Sans = FontFamily.SansSerif
-val Mono = FontFamily.Monospace
-
 private val GambitTypography = Typography(
-    displaySmall = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.4).sp),
-    headlineMedium = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
-    headlineSmall = TextStyle(fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
-    titleLarge = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp),
-    titleMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
-    titleSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = Sans, fontSize = 15.sp, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontFamily = Sans, fontSize = 13.sp, lineHeight = 19.sp),
-    bodySmall = TextStyle(fontFamily = Sans, fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp),
-    labelMedium = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
-    labelSmall = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.6.sp)
+    displaySmall = TextStyle(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.4).sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.2).sp),
+    headlineSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 24.sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
+    titleSmall = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, lineHeight = 15.sp, letterSpacing = 0.5.sp),
+    labelSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.8.sp)
 )
 
 @Composable

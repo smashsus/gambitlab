@@ -1,7 +1,9 @@
 package com.smashsus.gambitlab.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,22 +39,18 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.smashsus.gambitlab.core.BLACK
 import com.smashsus.gambitlab.core.ChessState
+import com.smashsus.gambitlab.core.FP_SIZE
 import com.smashsus.gambitlab.core.FourPlayerState
-import com.smashsus.gambitlab.core.KING
 import com.smashsus.gambitlab.core.Move
 import com.smashsus.gambitlab.core.WHITE
-import com.smashsus.gambitlab.core.FP_SIZE
 import com.smashsus.gambitlab.core.colorOf
 import com.smashsus.gambitlab.core.fpColorOf
 import com.smashsus.gambitlab.core.fpCol
@@ -66,10 +65,10 @@ import kotlin.math.max
 data class BoardPalette(val name: String, val light: Color, val dark: Color, val highlight: Color)
 
 val BoardPalettes = listOf(
-    BoardPalette("Emerald", Color(0xFFE9EFE2), Color(0xFF6E9C7E), Color(0xFFF5C86B)),
-    BoardPalette("Ocean", Color(0xFFDCE8F2), Color(0xFF4E7EA3), Color(0xFFF5C86B)),
-    BoardPalette("Walnut", Color(0xFFEEDFCB), Color(0xFFA9744F), Color(0xFFF5C86B)),
-    BoardPalette("Midnight", Color(0xFFAEB9D6), Color(0xFF4A577A), Color(0xFF5FE0B0))
+    BoardPalette("Wood", Color(0xFFF0DAB6), Color(0xFFB68963), Color(0xFFF6E27A)),
+    BoardPalette("Tournament", Color(0xFFEBECD0), Color(0xFF739552), Color(0xFFF6E27A)),
+    BoardPalette("Ocean", Color(0xFFDCE8F2), Color(0xFF4E7EA3), Color(0xFFF6E27A)),
+    BoardPalette("Slate", Color(0xFFC9D1DD), Color(0xFF5A6785), Color(0xFFF6E27A))
 )
 
 fun paletteFor(index: Int): BoardPalette = BoardPalettes[index.coerceIn(0, BoardPalettes.lastIndex)]
@@ -77,8 +76,8 @@ fun paletteFor(index: Int): BoardPalette = BoardPalettes[index.coerceIn(0, Board
 private val WHITE_GLYPHS = arrayOf("", "\u2659", "\u2658", "\u2657", "\u2656", "\u2655", "\u2654")
 private val BLACK_GLYPHS = arrayOf("", "\u265F", "\u265E", "\u265D", "\u265C", "\u265B", "\u265A")
 private val FP_GLYPHS = arrayOf("", "\u265F", "\u265E", "\u265D", "\u265C", "\u265B", "\u265A")
-private val FP_UI_COLORS = listOf(
-    Color(0xFFF06A6A), Color(0xFF6A9BF0), Color(0xFFF0C24F), Color(0xFF4FC97A)
+val FP_UI = listOf(
+    Color(0xFFE8604C), Color(0xFF4C8DE8), Color(0xFFE8B93F), Color(0xFF4DB86B)
 )
 
 private fun DrawScope.drawStdSquare(cs: Float, sq: Int, flipped: Boolean, color: Color, inset: Float = 0f) {
@@ -123,7 +122,7 @@ fun StandardBoard(
     BoxWithConstraints(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(palette.dark)
             .pointerInput(flipped) {
                 detectTapGestures { offset ->
@@ -150,23 +149,23 @@ fun StandardBoard(
                 )
             }
             lastMove?.let { m ->
-                drawStdSquare(cs, m.from, flipped, palette.highlight.copy(alpha = 0.35f))
-                drawStdSquare(cs, m.to, flipped, palette.highlight.copy(alpha = 0.45f))
+                drawStdSquare(cs, m.from, flipped, palette.highlight.copy(alpha = 0.42f))
+                drawStdSquare(cs, m.to, flipped, palette.highlight.copy(alpha = 0.55f))
             }
-            if (kingSq >= 0) drawStdSquare(cs, kingSq, flipped, Rose.copy(alpha = 0.65f))
-            selected?.let { sq -> drawStdSquare(cs, sq, flipped, palette.highlight.copy(alpha = 0.75f)) }
+            if (kingSq >= 0) drawStdSquare(cs, kingSq, flipped, Rose.copy(alpha = 0.7f))
+            selected?.let { sq -> drawStdSquare(cs, sq, flipped, palette.highlight.copy(alpha = 0.8f)) }
             for (t in legalTargets) {
                 val occupied = pieces.getOrNull(t)?.let { it != 0 } ?: false
                 if (occupied) {
-                    drawStdSquareStroke(cs, t, flipped, Color(0xFF14202F).copy(alpha = 0.65f), inset = cs * 0.06f)
+                    drawStdSquareStroke(cs, t, flipped, Color(0xFF10141A).copy(alpha = 0.65f), inset = cs * 0.06f)
                 } else {
                     val r = t / 8
                     val c = t % 8
                     val vrow = if (!flipped) 7 - r else r
                     val vcol = if (!flipped) c else 7 - c
                     drawCircle(
-                        color = Color(0xFF14202F).copy(alpha = 0.5f),
-                        radius = cs * 0.16f,
+                        color = Color(0xFF10141A).copy(alpha = 0.42f),
+                        radius = cs * 0.15f,
                         center = Offset((vcol + 0.5f) * cs, (vrow + 0.5f) * cs)
                     )
                 }
@@ -180,8 +179,8 @@ fun StandardBoard(
                 if (p == 0) continue
                 val white = colorOf(p) == WHITE
                 val glyph = if (white) WHITE_GLYPHS[typeOf(p)] else BLACK_GLYPHS[typeOf(p)]
-                val color = if (white) Color(0xFFFCFCFC) else Color(0xFF14161E)
-                val shadowColor = if (white) Color(0xAA000000) else Color(0x55FFFFFF)
+                val color = if (white) Color(0xFFFCFBF7) else Color(0xFF1A1A1C)
+                val shadowColor = if (white) Color(0xCC000000) else Color(0x66000000)
                 val r = sq / 8
                 val c = sq % 8
                 val vrow = if (!flipped) 7 - r else r
@@ -197,10 +196,9 @@ fun StandardBoard(
                         style = TextStyle(
                             fontSize = fontSize,
                             color = color,
-                            fontFamily = FontFamily.Default,
                             fontWeight = FontWeight.Normal,
                             lineHeight = fontSize,
-                            shadow = Shadow(color = shadowColor, offset = Offset(0f, 2f), blurRadius = 4f)
+                            shadow = Shadow(color = shadowColor, offset = Offset(0f, 1.5f), blurRadius = 3f)
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -234,8 +232,8 @@ fun FourPlayerBoard(
     BoxWithConstraints(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF0A0E1A))
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF120E0A))
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     val cell = size.width / FP_SIZE.toFloat()
@@ -250,8 +248,8 @@ fun FourPlayerBoard(
         val board = state.board
         Canvas(Modifier.matchParentSize()) {
             val cs = size.width / FP_SIZE.toFloat()
-            val light = Color(0xFFE9EFE2)
-            val dark = Color(0xFF6E9C7E)
+            val light = BoardPalettes[0].light
+            val dark = BoardPalettes[0].dark
             for (r in 0 until FP_SIZE) for (c in 0 until FP_SIZE) {
                 if (!fpPlayable(r, c)) continue
                 val isLight = (r + c) % 2 == 0
@@ -262,8 +260,8 @@ fun FourPlayerBoard(
                 )
             }
             state.lastMove?.let { m ->
-                drawFpSquare(cs, m.from, Amber.copy(alpha = 0.35f))
-                drawFpSquare(cs, m.to, Amber.copy(alpha = 0.45f))
+                drawFpSquare(cs, m.from, Color(0xFFF6E27A).copy(alpha = 0.42f))
+                drawFpSquare(cs, m.to, Color(0xFFF6E27A).copy(alpha = 0.55f))
             }
             for (color in 0..3) {
                 if (!state.isActive(color)) continue
@@ -272,16 +270,16 @@ fun FourPlayerBoard(
                     if (k >= 0) drawFpSquare(cs, k, Rose.copy(alpha = 0.7f))
                 }
             }
-            selected?.let { sq -> drawFpSquare(cs, sq, Amber.copy(alpha = 0.8f)) }
+            selected?.let { sq -> drawFpSquare(cs, sq, Color(0xFFF6E27A).copy(alpha = 0.8f)) }
             for (t in legalTargets) {
                 val occupied = board.getOrNull(t)?.let { it != 0 } ?: false
-                if (occupied) drawFpSquare(cs, t, Color(0xFF14202F).copy(alpha = 0.7f), inset = cs * 0.05f, stroke = true)
+                if (occupied) drawFpSquare(cs, t, Color(0xFF10141A).copy(alpha = 0.65f), inset = cs * 0.05f, stroke = true)
                 else {
                     val r = fpRow(t)
                     val c = fpCol(t)
                     drawCircle(
-                        color = Color(0xFF14202F).copy(alpha = 0.5f),
-                        radius = cs * 0.18f,
+                        color = Color(0xFF10141A).copy(alpha = 0.42f),
+                        radius = cs * 0.17f,
                         center = Offset((c + 0.5f) * cs, (r + 0.5f) * cs)
                     )
                 }
@@ -294,7 +292,7 @@ fun FourPlayerBoard(
             if (p == 0) continue
             val r = fpRow(sq)
             val c = fpCol(sq)
-            val color = FP_UI_COLORS[fpColorOf(p).coerceIn(0, 3)]
+            val color = FP_UI[fpColorOf(p).coerceIn(0, 3)]
             Box(
                 modifier = Modifier
                     .offset(x = cell * c, y = cell * r)
@@ -308,7 +306,7 @@ fun FourPlayerBoard(
                         color = color,
                         fontWeight = FontWeight.Normal,
                         lineHeight = fontSize,
-                        shadow = Shadow(color = Color(0xDD000000), offset = Offset(0f, 1.5f), blurRadius = 3f)
+                        shadow = Shadow(color = Color(0xEE000000), offset = Offset(0f, 1.5f), blurRadius = 3f)
                     ),
                     maxLines = 1,
                     softWrap = false
@@ -329,7 +327,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: (@Compos
     ) {
         Text(
             text = text.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (trailing != null) trailing()
@@ -340,9 +338,9 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: (@Compos
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.16f))
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = 0.18f))
+            .padding(horizontal = 7.dp, vertical = 3.dp)
     ) {
         Text(
             text = text,
@@ -362,13 +360,18 @@ fun ChoiceChip(
     accent: Color = MaterialTheme.colorScheme.primary
 ) {
     val bg = if (selected) accent else MaterialTheme.colorScheme.surfaceContainerHigh
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    val fg = when {
+        selected && accent.luminance() > 0.42f -> Color(0xFF10141A)
+        selected -> Color.White
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(bg)
+            .border(1.dp, if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text(text = text, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
     }
@@ -385,9 +388,10 @@ fun StatTile(
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = RoundedCornerShape(18.dp)
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall,
@@ -414,14 +418,15 @@ fun StatTile(
     }
 }
 
-fun classificationColor(cls: String, scheme: androidx.compose.material3.ColorScheme): Color = when (cls) {
-    "best" -> scheme.primary
-    "excellent" -> scheme.tertiary
-    "good" -> scheme.onSurfaceVariant
-    "inaccuracy" -> Amber
-    "mistake" -> Coral
-    "blunder" -> Rose
-    else -> scheme.onSurfaceVariant
+fun classificationColor(cls: String, @Suppress("UNUSED_PARAMETER") scheme: ColorScheme): Color = when (cls) {
+    "best" -> BestGreen
+    "excellent" -> ExcellentGreen
+    "good" -> GoodGrey
+    "inaccuracy" -> InaccuracyYellow
+    "mistake" -> MistakeOrange
+    "blunder" -> BlunderRed
+    "book" -> BookBrown
+    else -> GoodGrey
 }
 
 fun classificationLabel(cls: String): String = when (cls) {
@@ -437,19 +442,18 @@ fun classificationLabel(cls: String): String = when (cls) {
 /** Evaluation graph from the white point of view. Positive = white better. */
 @Composable
 fun EvalGraph(values: List<Int>, modifier: Modifier = Modifier) {
-    val lineColor = MaterialTheme.colorScheme.secondary
-    val positive = MaterialTheme.colorScheme.primary
-    val negative = MaterialTheme.colorScheme.error
-    val grid = MaterialTheme.colorScheme.outlineVariant
-    val empty = MaterialTheme.colorScheme.onSurfaceVariant
+    val lineColor = BlueBright
+    val positive = Blue
+    val negative = Rose
+    val grid = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
         val mid = h / 2f
-        drawLine(grid, Offset(0f, mid), Offset(w, mid), strokeWidth = 1.5f)
+        drawLine(grid.copy(alpha = 0.35f), Offset(0f, mid), Offset(w, mid), strokeWidth = 1.5f)
         if (values.size < 2) {
-            drawLine(empty, Offset(0f, mid), Offset(w, mid), strokeWidth = 2f, cap = StrokeCap.Round)
+            drawLine(grid.copy(alpha = 0.5f), Offset(0f, mid), Offset(w, mid), strokeWidth = 2f, cap = StrokeCap.Round)
             return@Canvas
         }
         val n = values.size - 1
@@ -459,12 +463,11 @@ fun EvalGraph(values: List<Int>, modifier: Modifier = Modifier) {
             val x = i * barW
             val bh = abs(v) * (h / 2f - 4f)
             if (v >= 0) {
-                drawRect(positive.copy(alpha = 0.28f), Offset(x, mid - bh), Size(max(1.2f, barW), bh))
+                drawRect(positive.copy(alpha = 0.42f), Offset(x, mid - bh), Size(max(1.2f, barW), bh))
             } else {
-                drawRect(negative.copy(alpha = 0.28f), Offset(x, mid), Size(max(1.2f, barW), bh))
+                drawRect(negative.copy(alpha = 0.38f), Offset(x, mid), Size(max(1.2f, barW), bh))
             }
         }
-        // Smooth-ish polyline over the bars
         var prev = Offset(0f, mid)
         for (i in 0..n) {
             val v = values[i].coerceIn(-800, 800) / 800f
@@ -570,14 +573,16 @@ fun WdlBar(wins: Int, draws: Int, losses: Int, modifier: Modifier = Modifier) {
     }
 }
 
+/** Dark rounded panel with a hairline border — the standard card of the app. */
 @Composable
 fun InfoCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(Modifier.padding(16.dp)) { content() }
+        Column(Modifier.padding(14.dp)) { content() }
     }
 }
 
@@ -589,9 +594,10 @@ fun AccentCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.10f)),
-        shape = RoundedCornerShape(20.dp)
+        colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.12f)),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.38f))
     ) {
-        Column(Modifier.padding(16.dp)) { content() }
+        Column(Modifier.padding(14.dp)) { content() }
     }
 }

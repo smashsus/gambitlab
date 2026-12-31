@@ -53,8 +53,8 @@ import com.smashsus.gambitlab.data.AppGraph
 import com.smashsus.gambitlab.data.AppState
 
 @Composable
-fun TrainScreen(state: AppState) {
-    var tab by remember { mutableStateOf("puzzles") }
+fun TrainScreen(state: AppState, initialTab: String = "puzzles") {
+    var tab by remember(initialTab) { mutableStateOf(if (initialTab == "openings") "openings" else "puzzles") }
     var activePuzzle by remember { mutableStateOf<Puzzle?>(null) }
     var activeLine by remember { mutableStateOf<OpeningLine?>(null) }
     var query by remember { mutableStateOf("") }
@@ -76,23 +76,18 @@ fun TrainScreen(state: AppState) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Column {
-                Text("Train", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                Text(
-                    "Tactics, openings and traps — all free",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChoiceChip("Puzzles", tab == "puzzles", { tab = "puzzles" })
-                    ChoiceChip("Openings", tab == "openings", { tab = "openings" })
-                    ChoiceChip("Traps", tab == "traps", { tab = "traps" }, accent = Amber)
-                }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                ChoiceChip("Puzzles", tab == "puzzles", { tab = "puzzles" })
+                ChoiceChip("Openings", tab == "openings", { tab = "openings" })
+                ChoiceChip("Traps", tab == "traps", { tab = "traps" }, accent = Amber)
             }
         }
 

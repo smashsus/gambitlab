@@ -100,24 +100,36 @@ fun LibraryScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
+            Spacer(Modifier.height(2.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val queuedOrRunning = state.queue.size
                 Column(Modifier.weight(1f)) {
-                    Text("Library", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
                     Text(
                         "${state.games.size} game(s) · ${state.games.count { it.analyzed }} analyzed",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        when {
+                            state.progress.running -> "Background analysis running · ${state.progress.done}/${state.progress.total} done"
+                            queuedOrRunning > 0 -> "$queuedOrRunning game(s) queued for deep analysis"
+                            else -> "Import from Chess.com, Lichess or PGN — then analyze in the background"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.progress.running) Blue else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
                     )
                 }
-                Button(onClick = { showImport = true }, shape = RoundedCornerShape(50)) {
-                    Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.width(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Import")
-                }
+                Spacer(Modifier.width(8.dp))
+                PillButton(
+                    text = "Import",
+                    onClick = { showImport = true },
+                    icon = Icons.Default.CloudDownload
+                )
             }
         }
 

@@ -2,7 +2,7 @@
 
 **Free, open-source chess improvement lab for Android.** Every feature is unlocked for everyone — no ads, no accounts, no paywalls, no tracking.
 
-GambitLab is a clean-room Kotlin + Jetpack Compose app with a pure-Kotlin chess engine. It imports your public Chess.com games (or pasted PGN), analyzes them in the background with WorkManager, and turns them into deep reports and an explicit statistics dashboard. It also ships sparring bots, blindfold mode, tactics puzzles, an opening explorer with traps, and a 4-player chess variant.
+GambitLab is a clean-room Kotlin + Jetpack Compose app with a pure-Kotlin chess engine. The home screen is a full analysis board in the style of Chessis: wood backdrop, opening name, move strip, live engine line and a bottom action bar (menu · flip · prev · next · more); a slide-out drawer switches between the tools. It imports your public Chess.com/Lichess games (or pasted PGN), analyzes them in the background with WorkManager, and turns them into deep reports and an explicit statistics dashboard. It also ships sparring bots, blindfold mode, tactics puzzles, an opening explorer with traps, and a 4-player chess variant — all free, with no pro tier.
 
 ## Install
 
@@ -10,6 +10,8 @@ Download the latest APK from the [releases page](https://github.com/smassus/gamb
 
 ## Features
 
+- **Analysis Board (home)** — play moves freely on the board with a live engine line, score bar with win probability, opening detection, move strip you can step through, blindfold toggle, and the bottom bar (drawer menu, flip, previous/next move, more). The "more" sheet collects imports, openings, puzzles, statistics, Quadra, reset and settings.
+- **Drawer navigation** — Analysis Board, Play Chess, Analyze Game, Games Archive, Openings, Puzzles, Statistics, 4-Player Quadra, Settings, About. Same tool set as Chessis, with the Pro entry replaced by "Free forever".
 - **Background analysis queue** — queue one or many games; a `WorkManager` `CoroutineWorker` analyzes them in the background with a time budget and resumes where it left off. A notification fires when reports are ready.
 - **Deep game report** — per-move accuracy, centipawn loss, best/excellent/good/inaccuracy/mistake/blunder counts, phase accuracy (opening/middlegame/endgame), evaluation graph, key moments, and a move list you can step through on the board.
 - **Multi-game analysis** — select many games in the library and analyze them in one go; reports are stored per game.
@@ -38,7 +40,7 @@ Download the latest APK from the [releases page](https://github.com/smassus/gamb
 - **Analysis** (`core/Analysis.kt`): runs the engine over every position, converts scores to win-percent accuracy, classifies each move by centipawn loss, builds the eval graph and phase accuracy, and detects key moments.
 - **Storage** (`data/GameStore.kt`): JSON files in the app's private storage (`games.json`, `reports.json`, `settings.json`, `queue.json`, `puzzles.json`); exposed as a `StateFlow`. Nothing leaves the device except read-only Chess.com API requests.
 - **Background work** (`work/AnalysisWorker.kt`): unique `OneTimeWorkRequest` under WorkManager, 8-minute budget per run with linear backoff retry.
-- **UI** (`ui/`): Compose Material 3 with a midnight/mint/amber palette, animated tab transitions, a custom Canvas chess board (Unicode glyphs, selection and legal-move hints, last-move/check highlights, blindfold toggle), eval graph, accuracy gauges and W/D/L bars.
+- **UI** (`ui/`): Compose Material 3 with a warm procedural wood backdrop, charcoal panels, blue `#58A6FF` accent and cream text (plus a light parchment theme). `Shell.kt` holds the wood background, top bar, pill buttons, drawer and board bottom bar; `BoardScreen.kt` is the analysis-board home; `Components.kt` holds the Canvas board (Unicode glyphs, selection and legal-move hints, last-move/check highlights, blindfold), chess.com-style classification colours, eval graph, accuracy gauges and W/D/L bars.
 
 ## Build from source
 
@@ -60,7 +62,8 @@ app/src/main/java/com/smashsus/gambitlab/
 ├── core/        # pure Kotlin: chess rules, engine, analysis, PGN, openings, puzzles, bots, stats, 4-player
 ├── data/        # JSON codec, GameStore (StateFlow + files), Chess.com client
 ├── work/        # WorkManager background analysis worker + scheduler
-└── ui/          # Compose theme, components, Home, Library, GameReport, Play, FourPlayer, Train, Stats, Settings
+└── ui/          # Theme, Shell (wood bg, top bar, drawer, bottom bar), Components (board, cards, charts),
+                 # BoardScreen (home analysis board), Library, GameReport, Play, FourPlayer, Train, Stats, Settings, About, AppRoot
 app/src/test/java/com/smashsus/gambitlab/CoreTest.kt
 ```
 

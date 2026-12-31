@@ -6,66 +6,49 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CollectionsBookmark
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.smashsus.gambitlab.data.AppGraph
 import com.smashsus.gambitlab.data.AppState
 import com.smashsus.gambitlab.work.AnalysisScheduler
-
-private data class Tab(val key: String, val label: String, val icon: ImageVector)
-
-private val TABS = listOf(
-    Tab("home", "Home", Icons.Default.Home),
-    Tab("library", "Library", Icons.Default.CollectionsBookmark),
-    Tab("play", "Play", Icons.Default.SportsEsports),
-    Tab("train", "Train", Icons.Default.School),
-    Tab("stats", "Stats", Icons.Default.Insights)
-)
+import kotlinx.coroutines.launch
 
 @Composable
 fun GambitLabRoot(state: AppState) {
     val context = LocalContext.current
     val store = AppGraph.store
+    val scope = rememberCoroutineScope()
+    val light = state.settings.theme == "light"
 
-    var tab by remember { mutableStateOf("home") }
+    var screen by remember { mutableStateOf("board") }
     var openGameId by remember { mutableStateOf<String?>(null) }
-    var showSettings by remember { mutableStateOf(false) }
     var importSignal by remember { mutableIntStateOf(0) }
-    var playMode by remember { mutableStateOf("standard") }
-    var playModeKey by remember { mutableIntStateOf(0) }
+    var trainTab by remember { mutableStateOf("puzzles") }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
 
     // Ask for notification permission once so the background analysis "done" ping can show.
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -89,44 +72,44 @@ fun GambitLabRoot(state: AppState) {
         }
     }
 
-    val openGame: (String) -> Unit = { id ->
-        openGameId = id
-    }
-
-    val openSettings: () -> Unit = {
-        showSettings = true
-    }
-
-    val goTo: (String) -> Unit = { target ->
+    val navigate: (String) -> Unit = { target ->
         when (target) {
-            "library" -> { tab = "library" }
-            "library_import" -> {
-                tab = "library"
+            "analyze" -> {
                 importSignal += 1
+                screen = "library"
             }
-            "play" -> {
-                tab = "play"
-                playMode = "standard"
-                playModeKey += 1
+            "library" -> screen = "library"
+            "openings" -> {
+                trainTab = "openings"
+                screen = "train"
             }
-            "play4p" -> {
-                tab = "play"
-                playMode = "4p"
-                playModeKey += 1
+            "puzzles" -> {
+                trainTab = "puzzles"
+                screen = "train"
             }
-            "train" -> { tab = "train" }
-            "stats" -> { tab = "stats" }
-            "home" -> { tab = "home" }
+            "board", "play", "stats", "fourplayer", "settings", "about" -> screen = target
+            else -> screen = "board"
         }
     }
 
+    val drawerKey = when (screen) {
+        "train" -> if (trainTab == "openings") "openings" else "puzzles"
+        else -> screen
+    }
+
+    BackHandler(enabled = openGameId != null || screen != "board") {
+        if (openGameId != null) openGameId = null else screen = "board"
+    }
+
+    // ----- Full-screen game report overlay -----
     val currentGame = openGameId
     if (currentGame != null) {
-        BackHandler { openGameId = null }
         Box(
             Modifier
                 .fillMaxSize()
+                .woodBackground(light)
                 .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
             GameReportScreen(
                 state = state,
@@ -139,93 +122,94 @@ fun GambitLabRoot(state: AppState) {
         return
     }
 
-    if (showSettings) {
-        BackHandler { showSettings = false }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-        ) {
-            SettingsScreen(state = state, onBack = { showSettings = false })
-        }
-        return
-    }
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 0.dp
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = screen == "board",
+        drawerContent = {
+            ModalDrawerSheet(
+                modifier = Modifier.width(306.dp),
+                drawerContainerColor = Color.Transparent,
+                drawerContentColor = MaterialTheme.colorScheme.onSurface,
+                windowInsets = WindowInsets(0, 0, 0, 0)
             ) {
-                TABS.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t.key,
-                        onClick = { tab = t.key },
-                        icon = { Icon(t.icon, contentDescription = t.label) },
-                        label = { Text(t.label, style = MaterialTheme.typography.labelSmall) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
+                GambitDrawer(
+                    current = drawerKey,
+                    state = state,
+                    onSelect = { key ->
+                        scope.launch { drawerState.close() }
+                        navigate(key)
+                    }
+                )
             }
         }
-    ) { padding ->
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .woodBackground(light)
+                .statusBarsPadding()
         ) {
-            AnimatedContent(
-                targetState = tab,
-                modifier = Modifier.fillMaxSize(),
-                transitionSpec = {
-                    val forward = TABS.indexOfFirst { it.key == targetState } >= TABS.indexOfFirst { it.key == initialState }
-                    val dir = if (forward) 1 else -1
-                    (fadeIn(androidx.compose.animation.core.tween(180)) +
-                        slideInHorizontally(androidx.compose.animation.core.tween(220)) { w -> dir * w / 10 })
-                        .togetherWith(
-                            fadeOut(androidx.compose.animation.core.tween(120)) +
-                                slideOutHorizontally(androidx.compose.animation.core.tween(180)) { w -> -dir * w / 12 }
-                        )
-                },
-                label = "tab"
-            ) { currentTab ->
-                when (currentTab) {
-                    "home" -> HomeScreen(
-                        state = state,
-                        onOpenSettings = openSettings,
-                        onGoTo = goTo,
-                        onOpenGame = openGame,
-                        onEnqueue = enqueue,
-                        onCancelQueue = {
-                            AnalysisScheduler.cancel(context)
-                            store.clearQueue()
+            if (screen == "board") {
+                BoardScreen(
+                    state = state,
+                    onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onGoTo = navigate,
+                    onOpenSettings = { navigate("settings") },
+                    light = light
+                )
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    val title = when (screen) {
+                        "play" -> "Play Chess"
+                        "library" -> "Games Archive"
+                        "train" -> if (trainTab == "openings") "Openings" else "Puzzles"
+                        "stats" -> "Statistics"
+                        "fourplayer" -> "4-Player Quadra"
+                        "settings" -> "Settings"
+                        "about" -> "About"
+                        else -> "GambitLab"
+                    }
+                    val subtitle = when (screen) {
+                        "play" -> "Spar with free bots · 500 to 2300"
+                        "library" -> "${state.games.size} game(s) · ${state.games.count { it.analyzed }} analyzed"
+                        "train" -> if (trainTab == "openings") "Step through 90 lines and classic traps" else "Tactics training with streaks"
+                        "stats" -> "Results, accuracy and openings"
+                        "fourplayer" -> "Free-for-all on the 14×14 corner-cut board"
+                        "settings" -> "Profile, engine, board and data"
+                        "about" -> "Version, license and credits"
+                        else -> null
+                    }
+                    ChessisTopBar(
+                        title = title,
+                        subtitle = subtitle,
+                        onBack = { screen = "board" }
+                    )
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        when (screen) {
+                            "play" -> PlayScreen(state = state)
+                            "library" -> LibraryScreen(
+                                state = state,
+                                openImportSignal = importSignal,
+                                onOpenGame = { id -> openGameId = id },
+                                onEnqueue = enqueue,
+                                onImportSignalHandled = { importSignal = 0 }
+                            )
+                            "train" -> TrainScreen(state = state, initialTab = trainTab)
+                            "stats" -> StatsScreen(
+                                state = state,
+                                onOpenGame = { id -> openGameId = id },
+                                onOpenSettings = { navigate("settings") }
+                            )
+                            "fourplayer" -> FourPlayerScreen()
+                            "settings" -> SettingsScreen(state = state)
+                            "about" -> AboutScreen()
                         }
-                    )
-                    "library" -> LibraryScreen(
-                        state = state,
-                        openImportSignal = importSignal,
-                        onOpenGame = openGame,
-                        onEnqueue = enqueue,
-                        onImportSignalHandled = { importSignal = 0 }
-                    )
-                    "play" -> PlayScreen(
-                        state = state,
-                        startMode = playMode,
-                        startModeKey = playModeKey
-                    )
-                    "train" -> TrainScreen(state = state)
-                    "stats" -> StatsScreen(
-                        state = state,
-                        onOpenGame = openGame,
-                        onOpenSettings = openSettings
-                    )
+                    }
                 }
             }
         }

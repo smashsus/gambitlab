@@ -1,5 +1,8 @@
 package com.smashsus.gambitlab.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,12 +18,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,21 +29,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.smashsus.gambitlab.core.BLACK
 import com.smashsus.gambitlab.core.BISHOP
-import com.smashsus.gambitlab.core.BotProfile
+import com.smashsus.gambitlab.core.BLACK
 import com.smashsus.gambitlab.core.BotRoster
 import com.smashsus.gambitlab.core.ChessState
 import com.smashsus.gambitlab.core.Engine
 import com.smashsus.gambitlab.core.KNIGHT
-import com.smashsus.gambitlab.core.KING
 import com.smashsus.gambitlab.core.Move
 import com.smashsus.gambitlab.core.QUEEN
 import com.smashsus.gambitlab.core.ROOK
@@ -51,50 +48,10 @@ import com.smashsus.gambitlab.core.WHITE
 import com.smashsus.gambitlab.core.colorOf
 import com.smashsus.gambitlab.data.AppState
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun PlayScreen(
-    state: AppState,
-    startMode: String,
-    startModeKey: Int
-) {
-    var mode by remember { mutableStateOf(if (startMode == "4p") "4p" else "standard") }
-    LaunchedEffect(startModeKey) {
-        if (startModeKey > 0) mode = if (startMode == "4p") "4p" else "standard"
-    }
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Play", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                Text(
-                    if (mode == "4p") "Free-for-all on the 14×14 corner-cut board" else "Spar with 8 free bots, 500 to 2300",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceChip("Standard", mode == "standard", { mode = "standard" })
-                ChoiceChip("4-Player", mode == "4p", { mode = "4p" }, accent = Amber)
-            }
-        }
-        if (mode == "4p") {
-            FourPlayerScreen()
-        } else {
-            StandardPlay(state)
-        }
-    }
-}
-
-@Composable
-private fun StandardPlay(state: AppState) {
-    val scope = rememberCoroutineScope()
+fun PlayScreen(state: AppState) {
     val engine = remember { Engine() }
     val palette = paletteFor(state.settings.boardTheme)
 
@@ -202,6 +159,7 @@ private fun StandardPlay(state: AppState) {
     ) {
         if (!gameStarted) {
             // ---------------- Setup ----------------
+            Spacer(Modifier.height(4.dp))
             SectionTitle("Choose your opponent")
             Spacer(Modifier.height(8.dp))
             Row(
@@ -214,20 +172,21 @@ private fun StandardPlay(state: AppState) {
                     val isSelected = b.id == selectedBotId
                     Card(
                         modifier = Modifier
-                            .width(128.dp)
+                            .width(138.dp)
                             .clickable { selectedBotId = b.id },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                            containerColor = if (isSelected) Blue.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh
                         ),
-                        shape = RoundedCornerShape(18.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) Blue else MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Column(Modifier.padding(12.dp)) {
-                            Text(b.name, style = MaterialTheme.typography.titleMedium, color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
-                            Spacer(Modifier.height(2.dp))
+                            Text(b.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Spacer(Modifier.height(4.dp))
                             Pill("${b.rating}", Color(b.accent))
-                            Spacer(Modifier.height(6.dp))
-                            Text(b.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(b.style, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(8.dp))
+                            Text(b.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            Text(b.style, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     }
                 }
@@ -238,34 +197,39 @@ private fun StandardPlay(state: AppState) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("${sel.name} · ${sel.title}", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(2.dp))
                         Text(sel.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Pill("${sel.rating} elo", Color(sel.accent))
+                    Spacer(Modifier.width(10.dp))
+                    Pill("${sel.rating} ELO", Blue)
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             SectionTitle("Play as")
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceChip("White", setupColor == WHITE, { setupColor = WHITE })
                 ChoiceChip("Black", setupColor == BLACK, { setupColor = BLACK })
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             InfoCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Blindfold mode", style = MaterialTheme.typography.bodyLarge)
+                        Text("Blindfold mode", style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             "Hide all pieces and play from memory. You can toggle it mid-game too.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Spacer(Modifier.width(10.dp))
                     Switch(checked = blindfold, onCheckedChange = { blindfold = it })
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Button(
+            Spacer(Modifier.height(18.dp))
+            PillButton(
+                text = "Start game",
                 onClick = {
                     selectedBotId = sel.id
                     bot = sel
@@ -278,43 +242,47 @@ private fun StandardPlay(state: AppState) {
                     thinking = false
                     gameStarted = true
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) { Text("Start game") }
-            Spacer(Modifier.height(110.dp))
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(28.dp))
         } else {
             // ---------------- Game ----------------
             Spacer(Modifier.height(4.dp))
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${bot.name} · ${bot.rating}", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            when {
-                                resultText != null -> resultText ?: ""
-                                thinking -> "${bot.name} is thinking…"
-                                current.isInCheck(current.side) -> if (humanTurn) "You are in check!" else "Check!"
-                                humanTurn -> "Your move (${if (playerColor == WHITE) "White" else "Black"})"
-                                else -> "${bot.name} to move"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (resultText != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (blindfold) Pill("Blindfold", Amber)
-                    Spacer(Modifier.width(6.dp))
-                    Pill(if (humanTurn) "You" else bot.name, if (humanTurn) MaterialTheme.colorScheme.primary else Color(bot.accent))
+                Column(Modifier.weight(1f)) {
+                    Text("${bot.name} · ${bot.rating}", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        when {
+                            resultText != null -> resultText ?: ""
+                            thinking -> "${bot.name} is thinking…"
+                            current.isInCheck(current.side) -> if (humanTurn) "You are in check!" else "Check!"
+                            humanTurn -> "Your move (${if (playerColor == WHITE) "White" else "Black"})"
+                            else -> "${bot.name} to move"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (resultText != null) Blue else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+                if (blindfold) {
+                    Pill("Blindfold", InaccuracyYellow)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Pill(if (humanTurn) "YOU" else bot.name.uppercase(), if (humanTurn) Blue else Color(bot.accent))
             }
             Spacer(Modifier.height(10.dp))
             val legalTargets = remember(selected, positions.size) {
-                val sel = selected
-                if (sel == null) emptySet()
-                else positions.last().legalMoves().filter { it.from == sel }.map { it.to }.toSet()
+                val selSq = selected
+                if (selSq == null) emptySet()
+                else positions.last().legalMoves().filter { it.from == selSq }.map { it.to }.toSet()
             }
             val checkSq = if (current.isInCheck(current.side)) current.kingSquare(current.side) else null
             StandardBoard(
@@ -329,44 +297,64 @@ private fun StandardPlay(state: AppState) {
                 palette = palette,
                 onSquareTap = { onTap(it) }
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             if (resultText != null) {
-                AccentCard(accent = MaterialTheme.colorScheme.primary) {
+                AccentCard(accent = Blue) {
                     Text(resultText ?: "", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            positions = listOf(ChessState.start())
-                            movesSan = emptyList()
-                            moveObjs = emptyList()
-                            selected = null
-                            resultText = null
-                            thinking = false
-                        }) { Text("Rematch") }
-                        OutlinedButton(onClick = { gameStarted = false }) { Text("Change opponent") }
+                        PillButton(
+                            text = "Rematch",
+                            onClick = {
+                                positions = listOf(ChessState.start())
+                                movesSan = emptyList()
+                                moveObjs = emptyList()
+                                selected = null
+                                resultText = null
+                                thinking = false
+                            }
+                        )
+                        TonalPill(text = "Change opponent", onClick = { gameStarted = false })
                     }
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = { undo() }, enabled = !thinking && movesSan.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                        Text("Undo")
-                    }
-                    OutlinedButton(onClick = { blindfold = !blindfold }, modifier = Modifier.weight(1f)) {
-                        Text(if (blindfold) "Show pieces" else "Blindfold")
-                    }
-                    OutlinedButton(onClick = {
-                        resultText = "You resigned"
-                    }, enabled = !thinking && resultText == null, modifier = Modifier.weight(1f)) {
-                        Text("Resign")
-                    }
+                    TonalPill(
+                        text = "Undo",
+                        onClick = { undo() },
+                        enabled = !thinking && movesSan.isNotEmpty(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TonalPill(
+                        text = if (blindfold) "Show pieces" else "Blindfold",
+                        onClick = { blindfold = !blindfold },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TonalPill(
+                        text = "Resign",
+                        onClick = { resultText = "You resigned" },
+                        enabled = !thinking && resultText == null,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             if (movesSan.isNotEmpty()) {
                 InfoCard {
-                    Text("Moves", style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Moves", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text(
+                            "New game",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Blue,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { gameStarted = false }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
                     Spacer(Modifier.height(6.dp))
                     val text = buildString {
                         movesSan.forEachIndexed { i, san ->
@@ -374,12 +362,10 @@ private fun StandardPlay(state: AppState) {
                             append(san).append(' ')
                         }
                     }
-                    Text(text.trim(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { gameStarted = false }) { Text("New game") }
+                    Text(text.trim(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
-            Spacer(Modifier.height(110.dp))
+            Spacer(Modifier.height(28.dp))
         }
     }
 
@@ -389,6 +375,7 @@ private fun StandardPlay(state: AppState) {
         val prompts = listOf(QUEEN to "Queen", ROOK to "Rook", BISHOP to "Bishop", KNIGHT to "Knight")
         AlertDialog(
             onDismissRequest = { promotionPending = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Promote pawn") },
             text = {
                 Column {

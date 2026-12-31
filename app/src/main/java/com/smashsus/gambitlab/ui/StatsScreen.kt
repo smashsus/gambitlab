@@ -55,24 +55,24 @@ fun StatsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+            Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Statistics", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                    Text(
-                        if (username.isBlank()) {
-                            "No username set — counting White as you. Set yours in Settings."
-                        } else {
-                            "Showing games where \"$username\" played (${stats.includedGames} of ${stats.totalGames})"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(onClick = onOpenSettings) { Text("Change") }
+                Text(
+                    if (username.isBlank()) {
+                        "No username set — counting White as you. Set yours in Settings."
+                    } else {
+                        "Showing games where \"$username\" played (${stats.includedGames} of ${stats.totalGames})"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                TonalPill(text = "Change", onClick = onOpenSettings)
             }
         }
 

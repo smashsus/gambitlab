@@ -48,10 +48,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
-private val FP_UI = listOf(
-    Color(0xFFF06A6A), Color(0xFF6A9BF0), Color(0xFFF0C24F), Color(0xFF4FC97A)
-)
-
 private fun fpPieceValue(type: Int): Int = when (type) {
     PAWN -> 100
     KNIGHT -> 320
@@ -140,6 +136,7 @@ fun FourPlayerScreen() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp)
     ) {
+        Spacer(Modifier.height(4.dp))
         // Turn banner
         AccentCard(accent = if (over) MaterialTheme.colorScheme.secondary else FP_UI[current.turn]) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +221,8 @@ fun FourPlayerScreen() {
 
         // Controls
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
+            TonalPill(
+                text = "Undo",
                 onClick = {
                     if (history.isNotEmpty()) {
                         game = history.last()
@@ -235,8 +233,9 @@ fun FourPlayerScreen() {
                 },
                 enabled = history.isNotEmpty() && !aiThinking,
                 modifier = Modifier.weight(1f)
-            ) { Text("Undo") }
-            OutlinedButton(
+            )
+            TonalPill(
+                text = "New game",
                 onClick = {
                     game = FourPlayerState.initial()
                     history = emptyList()
@@ -246,7 +245,7 @@ fun FourPlayerScreen() {
                 },
                 enabled = !aiThinking,
                 modifier = Modifier.weight(1f)
-            ) { Text("New game") }
+            )
         }
         Spacer(Modifier.height(10.dp))
 
@@ -306,6 +305,6 @@ fun FourPlayerScreen() {
                 }
             }
         }
-        Spacer(Modifier.height(110.dp))
+        Spacer(Modifier.height(24.dp))
     }
 }
