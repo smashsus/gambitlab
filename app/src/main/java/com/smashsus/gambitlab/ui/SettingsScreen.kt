@@ -244,7 +244,7 @@ fun SettingsScreen(state: AppState) {
         SectionTitle("About")
         Spacer(Modifier.height(8.dp))
         InfoCard {
-            Text("GambitLab 1.1.0", style = MaterialTheme.typography.titleMedium)
+            Text("GambitLab 1.2.0", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
                 "A free, open-source chess improvement lab: background analysis queue, deep game reports, Chess.com import, bots, puzzles, openings and traps, a 4-player variant, and explicit statistics. No ads, no accounts, no paywalls — every feature is unlocked for everyone.",

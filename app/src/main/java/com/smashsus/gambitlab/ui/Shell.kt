@@ -29,7 +29,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Flip
+import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
@@ -80,17 +80,18 @@ fun Modifier.woodBackground(light: Boolean = false): Modifier = drawBehind {
         y += plankH
     }
     val grain = if (light) Color(0xFF7A5C3A) else Color(0xFFD9B48A)
-    for (i in 0 until 110) {
+    for (i in 0 until 360) {
         val sy = rnd.nextFloat() * h
         val sx = rnd.nextFloat() * w
         val len = (0.08f + rnd.nextFloat() * 0.34f) * w
         val alpha = if (light) 0.04f + rnd.nextFloat() * 0.05f else 0.025f + rnd.nextFloat() * 0.05f
-        drawLine(
-            color = grain.copy(alpha = alpha),
-            start = Offset(sx - len, sy),
-            end = Offset(sx + len, sy),
-            strokeWidth = 1f + rnd.nextFloat() * 1.6f
-        )
+        val bend = 7.dp.toPx() * kotlin.math.sin(sy / plankH * 8f)
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(sx - len, sy)
+            cubicTo(sx - len / 2, sy + bend, sx, sy - bend, sx + len, sy)
+        }
+        drawPath(path, grain.copy(alpha = alpha * 0.65f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(1f + rnd.nextFloat() * 2f))
     }
     drawRect(
         Brush.radialGradient(
@@ -223,8 +224,7 @@ private fun RowScope.BoardBarButton(
     tint: Color
 ) {
     Box(
-        modifier = Modifier
-            .weight(1f)
+        modifier = (if (icon == Icons.Default.Menu || icon == Icons.Default.MoreVert) Modifier.width(48.dp) else Modifier.weight(1f))
             .height(56.dp)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -251,8 +251,8 @@ fun BoardBottomBar(
     light: Boolean
 ) {
     val fg = if (light) Color(0xFF2A2621) else Color(0xFFF4F1EC)
-    val top = if (light) Color(0xE6F3EBDC) else Color(0xCC0B0806)
-    val bottom = if (light) Color(0xFFEADDC8) else Color(0xF50A0806)
+    val top = if (light) Color(0xE6F3EBDC) else Color(0x30000000)
+    val bottom = if (light) Color(0xFFEADDC8) else Color(0x59000000)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -261,11 +261,12 @@ fun BoardBottomBar(
                 drawLine(if (light) Color(0x1A000000) else Color(0x26FFFFFF), Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
             }
             .navigationBarsPadding()
+            .padding(horizontal = 10.dp)
             .height(56.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         BoardBarButton(Icons.Default.Menu, "Open menu", onMenu, tint = fg)
-        BoardBarButton(Icons.Default.Flip, "Flip board", onFlip, tint = fg)
+        BoardBarButton(Icons.Default.FlipCameraAndroid, "Flip board", onFlip, tint = fg)
         Spacer(Modifier.width(4.dp))
         BoardBarButton(Icons.Default.ChevronLeft, "Previous move", onPrev, enabled = prevEnabled, tint = fg)
         BoardBarButton(Icons.Default.ChevronRight, "Next move", onNext, enabled = nextEnabled, tint = fg)
@@ -346,24 +347,26 @@ fun GambitDrawer(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
-            Text("GambitLab", style = MaterialTheme.typography.displaySmall, color = Cream)
-            Spacer(Modifier.height(2.dp))
-            Text("Chess improvement lab · v1.1.0", style = MaterialTheme.typography.bodySmall, color = CreamDim)
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 120.dp).background(Color(0x33000000)).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            androidx.compose.foundation.Canvas(Modifier.size(44.dp)) {
+                drawCircle(Blue)
+                drawPiece(2, true, size.width * 0.08f, size.height * 0.08f, size.width * 0.84f)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("GambitLab", style = MaterialTheme.typography.titleMedium, color = Cream)
+            if (p.running) Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(if (p.running) Blue else Mint)
+                        .background(Blue)
                 )
                 Spacer(Modifier.width(7.dp))
                 Text(
-                    if (p.running) "Analyzing in background · ${p.done}/${p.total} done"
-                    else "Engine ready · every feature unlocked",
+                    "Analyzing in background · ${p.done}/${p.total} done",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (p.running) Blue else CreamDim
+                    color = Blue
                 )
             }
         }
@@ -374,7 +377,6 @@ fun GambitDrawer(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
-            DrawerGroupLabel("Chess tools")
             DRAWER_TOOLS.forEach { entry ->
                 DrawerRow(entry, selected = current == entry.key, onClick = { onSelect(entry.key) })
             }
@@ -383,12 +385,5 @@ fun GambitDrawer(
                 DrawerRow(entry, selected = current == entry.key, onClick = { onSelect(entry.key) })
             }
         }
-        HorizontalDivider(color = Hairline)
-        Text(
-            "No pro tier. No ads. No tracking.\nGPL-3.0 · source on GitHub",
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = CreamDim.copy(alpha = 0.8f)
-        )
     }
 }

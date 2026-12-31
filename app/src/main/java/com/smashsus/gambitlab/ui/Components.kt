@@ -73,8 +73,6 @@ val BoardPalettes = listOf(
 
 fun paletteFor(index: Int): BoardPalette = BoardPalettes[index.coerceIn(0, BoardPalettes.lastIndex)]
 
-private val WHITE_GLYPHS = arrayOf("", "\u2659", "\u2658", "\u2657", "\u2656", "\u2655", "\u2654")
-private val BLACK_GLYPHS = arrayOf("", "\u265F", "\u265E", "\u265D", "\u265C", "\u265B", "\u265A")
 private val FP_GLYPHS = arrayOf("", "\u265F", "\u265E", "\u265D", "\u265C", "\u265B", "\u265A")
 val FP_UI = listOf(
     Color(0xFFE8604C), Color(0xFF4C8DE8), Color(0xFFE8B93F), Color(0xFF4DB86B)
@@ -101,10 +99,7 @@ private fun DrawScope.drawFpSquare(cs: Float, sq: Int, color: Color, inset: Floa
     else drawRect(color = color, topLeft = topLeft, size = size)
 }
 
-/**
- * Interactive 8x8 board. Pieces are drawn as Unicode glyphs positioned over a Canvas board,
- * so squares stay crisp and the UI stays dependency-free.
- */
+/** Interactive 8x8 board with scalable pieces and orientation-aware coordinates. */
 @Composable
 fun StandardBoard(
     state: ChessState,
@@ -122,7 +117,6 @@ fun StandardBoard(
     BoxWithConstraints(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(8.dp))
             .background(palette.dark)
             .pointerInput(flipped) {
                 detectTapGestures { offset ->
@@ -170,41 +164,23 @@ fun StandardBoard(
                     )
                 }
             }
-        }
-        if (!blindfold) {
-            val density = LocalDensity.current
-            val fontSize = with(density) { (cell * 0.80f).toSp() }
-            for (sq in 0..63) {
-                val p = pieces[sq]
-                if (p == 0) continue
-                val white = colorOf(p) == WHITE
-                val glyph = if (white) WHITE_GLYPHS[typeOf(p)] else BLACK_GLYPHS[typeOf(p)]
-                val color = if (white) Color(0xFFFCFBF7) else Color(0xFF1A1A1C)
-                val shadowColor = if (white) Color(0xCC000000) else Color(0x66000000)
-                val r = sq / 8
-                val c = sq % 8
-                val vrow = if (!flipped) 7 - r else r
-                val vcol = if (!flipped) c else 7 - c
-                Box(
-                    modifier = Modifier
-                        .offset(x = cell * vcol, y = cell * vrow)
-                        .size(cell),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = glyph,
-                        style = TextStyle(
-                            fontSize = fontSize,
-                            color = color,
-                            fontWeight = FontWeight.Normal,
-                            lineHeight = fontSize,
-                            shadow = Shadow(color = shadowColor, offset = Offset(0f, 1.5f), blurRadius = 3f)
-                        ),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+            if (!blindfold) for (sq in 0..63) {
+                val piece = pieces[sq]
+                if (piece == 0) continue
+                val col = if (flipped) 7 - sq % 8 else sq % 8
+                val row = if (flipped) sq / 8 else 7 - sq / 8
+                drawPiece(typeOf(piece), colorOf(piece) == WHITE, col * cs, row * cs, cs)
             }
+        }
+        val coordinateSize = with(LocalDensity.current) { (cell * 0.19f).toSp() }
+        for (i in 0..7) {
+            val index = if (flipped) 7 - i else i
+            val tint = if (i % 2 == 0) palette.dark else palette.light
+            Text("${8 - index}", Modifier.offset(1.dp, cell * i), color = tint,
+                fontSize = coordinateSize, lineHeight = coordinateSize, fontWeight = FontWeight.Bold)
+            Text(('a' + index).toString(), Modifier.align(Alignment.BottomEnd).offset(cell * (i - 7) - 1.dp),
+                color = if (i % 2 == 0) palette.light else palette.dark,
+                fontSize = coordinateSize, lineHeight = coordinateSize, fontWeight = FontWeight.Bold)
         }
     }
 }

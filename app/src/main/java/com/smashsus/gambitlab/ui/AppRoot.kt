@@ -49,6 +49,8 @@ fun GambitLabRoot(state: AppState) {
     var importSignal by remember { mutableIntStateOf(0) }
     var trainTab by remember { mutableStateOf("puzzles") }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val board = remember { BoardSession() }
+    BackHandler(drawerState.isOpen) { scope.launch { drawerState.close() } }
 
     // Ask for notification permission once so the background analysis "done" ping can show.
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -151,10 +153,10 @@ fun GambitLabRoot(state: AppState) {
         ) {
             if (screen == "board") {
                 BoardScreen(
+                    session = board,
                     state = state,
                     onOpenDrawer = { scope.launch { drawerState.open() } },
                     onGoTo = navigate,
-                    onOpenSettings = { navigate("settings") },
                     light = light
                 )
             } else {
@@ -162,7 +164,7 @@ fun GambitLabRoot(state: AppState) {
                     val title = when (screen) {
                         "play" -> "Play Chess"
                         "library" -> "Games Archive"
-                        "train" -> if (trainTab == "openings") "Openings" else "Puzzles"
+                        "train" -> "Training"
                         "stats" -> "Statistics"
                         "fourplayer" -> "4-Player Quadra"
                         "settings" -> "Settings"
@@ -171,8 +173,6 @@ fun GambitLabRoot(state: AppState) {
                     }
                     val subtitle = when (screen) {
                         "play" -> "Spar with free bots · 500 to 2300"
-                        "library" -> "${state.games.size} game(s) · ${state.games.count { it.analyzed }} analyzed"
-                        "train" -> if (trainTab == "openings") "Step through 90 lines and classic traps" else "Tactics training with streaks"
                         "stats" -> "Results, accuracy and openings"
                         "fourplayer" -> "Free-for-all on the 14×14 corner-cut board"
                         "settings" -> "Profile, engine, board and data"

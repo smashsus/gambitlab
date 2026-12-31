@@ -1,694 +1,253 @@
 package com.smashsus.gambitlab.ui
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.Widgets
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.smashsus.gambitlab.core.AnalysisEngine
-import com.smashsus.gambitlab.core.BISHOP
-import com.smashsus.gambitlab.core.BLACK
-import com.smashsus.gambitlab.core.ChessState
-import com.smashsus.gambitlab.core.Engine
-import com.smashsus.gambitlab.core.KNIGHT
-import com.smashsus.gambitlab.core.Move
-import com.smashsus.gambitlab.core.OpeningBook
-import com.smashsus.gambitlab.core.QUEEN
-import com.smashsus.gambitlab.core.ROOK
-import com.smashsus.gambitlab.core.WHITE
-import com.smashsus.gambitlab.core.colorOf
+import com.smashsus.gambitlab.core.*
 import com.smashsus.gambitlab.data.AppState
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import kotlin.math.max
+import kotlin.math.abs
 
-private fun pvToSan(start: ChessState, pv: List<Move>, maxPlies: Int = 10): List<String> {
-    var st = start
-    val out = ArrayList<String>()
-    for (m in pv.take(maxPlies)) {
-        val legal = st.legalMoves()
-        if (legal.isEmpty()) break
-        val mv = legal.firstOrNull { it.from == m.from && it.to == m.to && it.promo == m.promo } ?: break
-        out.add(st.moveToSan(mv))
-        st = st.apply(mv)
+internal data class Position(val state: ChessState, val move: Move? = null, val san: String = "")
+
+// Owned by the navigation root so visiting the archive or settings keeps the line.
+internal class BoardSession {
+    var line by mutableStateOf(listOf(Position(ChessState.start())))
+        private set
+    var ply by mutableIntStateOf(0)
+        private set
+    var flipped by mutableStateOf(false)
+    var running by mutableStateOf(true)
+    var selected by mutableStateOf<Int?>(null)
+    val current get() = line[ply]
+
+    fun seek(index: Int) {
+        selected = null
+        ply = index.coerceIn(line.indices)
     }
-    return out
+
+    fun play(move: Move) {
+        if (line.getOrNull(ply + 1)?.move != move) {
+            val state = current.state
+            line = line.take(ply + 1) + Position(state.apply(move), move, state.moveToSan(move))
+        }
+        seek(ply + 1)
+    }
+
+    fun reset() {
+        seek(0)
+        line = line.take(1)
+    }
 }
 
-/**
- * The home screen: a full Chessis-style analysis board. Opening name on top, scrollable
- * move strip, board with player bars, score bar and a live engine line, plus the bottom
- * action bar (menu · flip · prev · next · more).
- */
+private data class Evaluation(val result: Engine.Result, val notation: String)
+
+private fun evaluate(position: ChessState, ms: Long): Evaluation {
+    val result = Engine().search(position, Engine.Limits(AnalysisEngine.depthForTime(ms), ms))
+    var cursor = position
+    val notation = mutableListOf<String>()
+    val moves = result.pv.ifEmpty { listOfNotNull(result.bestMove) }
+    for (candidate in moves) {
+        val move = cursor.legalMoves().firstOrNull {
+            it.from == candidate.from && it.to == candidate.to && it.promo == candidate.promo
+        } ?: break
+        notation += cursor.moveToSan(move)
+        cursor = cursor.apply(move)
+    }
+    return Evaluation(result, notation.joinToString("  "))
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BoardScreen(
-    state: AppState,
-    onOpenDrawer: () -> Unit,
-    onGoTo: (String) -> Unit,
-    onOpenSettings: () -> Unit,
-    light: Boolean
+internal fun BoardScreen(
+    session: BoardSession, state: AppState, onOpenDrawer: () -> Unit,
+    onGoTo: (String) -> Unit, light: Boolean
 ) {
-    val palette = paletteFor(state.settings.boardTheme)
+    val entry = session.current
+    val position = entry.state
+    val moves = remember(session.line) { session.line.drop(1).map { it.san } }
+    val opening = remember(moves, session.ply) { OpeningBook.findOpening(moves.take(session.ply)) }
+    val legal = remember(position) { position.legalMoves() }
+    val result = remember(position) { position.resultIfOver() }
+    val check = if (position.isInCheck(position.side)) position.kingSquare(position.side) else null
+    var blind by remember(state.settings.blindfold) { mutableStateOf(state.settings.blindfold) }
+    var menu by remember { mutableStateOf(false) }
+    var promotions by remember(position) { mutableStateOf(emptyList<Move>()) }
+    val list = rememberLazyListState()
+    LaunchedEffect(session.ply, moves) { list.scrollToItem(session.ply) }
 
-    var positions by remember { mutableStateOf(listOf(ChessState.start())) }
-    var movesSan by remember { mutableStateOf(listOf<String>()) }
-    var moves by remember { mutableStateOf(listOf<Move>()) }
-    var viewPly by remember { mutableStateOf(0) }
-    var selected by remember { mutableStateOf<Int?>(null) }
-    var flipped by remember { mutableStateOf(false) }
-    var engineOn by remember { mutableStateOf(true) }
-    var blindfold by remember { mutableStateOf(state.settings.blindfold) }
-    var engineResult by remember { mutableStateOf<Engine.Result?>(null) }
-    var pvSan by remember { mutableStateOf(listOf<String>()) }
-    var engineMs by remember { mutableStateOf(0L) }
-    var thinking by remember { mutableStateOf(false) }
-    var promotionPending by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var showMore by remember { mutableStateOf(false) }
-
-    val liveIndex = positions.lastIndex
-    val liveState = positions.last()
-    val viewState = positions[viewPly.coerceIn(0, liveIndex)]
-    val atLive = viewPly == liveIndex
-
-    val listState = rememberLazyListState()
-    LaunchedEffect(movesSan.size, viewPly) {
-        if (movesSan.isNotEmpty()) listState.animateScrollToItem((viewPly - 1).coerceIn(0, movesSan.lastIndex))
-    }
-
-    // ----- Live engine analysis of the current position -----
-    val liveFen = liveState.toFen()
-    LaunchedEffect(liveFen, engineOn, state.settings.analysisMs) {
-        engineResult = null
-        pvSan = emptyList()
-        if (!engineOn || liveState.legalMoves().isEmpty()) {
-            thinking = false
-            return@LaunchedEffect
-        }
-        thinking = true
-        val start = liveState
-        val timeMs = state.settings.analysisMs.coerceIn(180L, 900L)
-        val depth = AnalysisEngine.depthForTime(state.settings.analysisMs).coerceIn(3, 6)
-        val outcome = withContext(Dispatchers.Default) {
-            val e = Engine()
-            val t0 = System.currentTimeMillis()
-            val r = e.search(start, Engine.Limits(maxDepth = depth, timeMs = timeMs))
-            val dt = System.currentTimeMillis() - t0
-            val pv = if (r.bestMove != null && (r.pv.isEmpty() || r.pv[0] != r.bestMove)) listOf(r.bestMove) else r.pv
-            Triple(r, pvToSan(start, pv, 10), dt)
-        }
-        engineResult = outcome.first
-        pvSan = outcome.second
-        engineMs = outcome.third
-        thinking = false
-    }
-
-    fun makeMove(mv: Move) {
-        val st = positions.last()
-        val san = st.moveToSan(mv)
-        positions = positions + st.apply(mv)
-        movesSan = movesSan + san
-        moves = moves + mv
-        viewPly = positions.lastIndex
-        selected = null
-    }
-
-    fun resetBoard() {
-        positions = listOf(ChessState.start())
-        movesSan = emptyList()
-        moves = emptyList()
-        viewPly = 0
-        selected = null
-        promotionPending = null
-    }
-
-    fun onSquareTap(sq: Int) {
-        if (!atLive) {
-            // Tapping the board while browsing history snaps back to the live position.
-            viewPly = liveIndex
-            selected = null
-            return
-        }
-        val st = liveState
-        if (st.resultIfOver() != null) return
-        val sel = selected
-        if (sel == null) {
-            val p = st.board[sq]
-            if (p != 0 && colorOf(p) == st.side) selected = sq
-            return
-        }
-        if (sel == sq) {
-            selected = null
-            return
-        }
-        val candidates = st.legalMoves().filter { it.from == sel && it.to == sq }
-        when {
-            candidates.isEmpty() -> {
-                val p = st.board[sq]
-                selected = if (p != 0 && colorOf(p) == st.side) sq else null
-            }
-            candidates.size > 1 -> promotionPending = sel to sq
-            else -> makeMove(candidates[0])
+    val ms = state.settings.analysisMs
+    var evaluation by remember(position, ms) { mutableStateOf<Evaluation?>(null) }
+    LaunchedEffect(position, session.running, ms) {
+        if (session.running && result == null && evaluation == null) {
+            delay(100) // Skip intermediate positions while stepping through history.
+            evaluation = withContext(Dispatchers.Default) { evaluate(position, ms) }
         }
     }
-
-    // ----- Derived display values -----
-    val played = movesSan.take(viewPly)
-    val opening = remember(played) { OpeningBook.findOpening(played) }
-    val openingLabel = when {
-        opening != null -> "${opening.name} · ${opening.eco}"
-        viewPly == 0 -> "Analysis Board"
-        else -> "Unknown opening"
+    val engine = evaluation?.result
+    val sign = if (position.side == WHITE) 1 else -1
+    val cp = (engine?.scoreCp ?: 0) * sign
+    val mate = (engine?.mateIn ?: 0) * sign
+    val percent = when {
+        result == "1-0" || mate > 0 -> 100f
+        result == "0-1" || mate < 0 -> 0f
+        else -> AnalysisEngine.winPercent(cp).toFloat()
     }
-    val legalTargets = remember(selected, positions.size, viewPly) {
-        val sel = selected
-        if (sel == null || !atLive) emptySet() else liveState.legalMoves().filter { it.from == sel }.map { it.to }.toSet()
+    val score = when {
+        result != null -> result
+        engine == null -> "—"
+        mate != 0 -> (if (mate < 0) "−" else "") + "M${(abs(mate) + 1) / 2}"
+        else -> String.format(Locale.US, "%+.2f", cp / 100.0)
     }
-    val checkSq = if (viewState.isInCheck(viewState.side)) viewState.kingSquare(viewState.side) else null
-    val result = liveState.resultIfOver()
-
-    val topSide = if (!flipped) BLACK else WHITE
-    val bottomSide = if (!flipped) WHITE else BLACK
-    val bottomState = if (atLive) liveState else viewState
-
-    val res = engineResult
-    val whiteCp = if (res == null) 0 else if (liveState.side == WHITE) res.scoreCp else -res.scoreCp
-    val whiteMate = if (res == null || res.mateIn == 0) 0 else if (liveState.side == WHITE) res.mateIn else -res.mateIn
-    val whiteWinPct = when {
-        res == null -> 50.0
-        whiteMate > 0 -> 100.0
-        whiteMate < 0 -> 0.0
-        else -> AnalysisEngine.winPercent(whiteCp)
+    val accent = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val top = if (session.flipped) WHITE else BLACK
+    val material = remember(position) {
+        val values = intArrayOf(0, 1, 3, 3, 5, 9, 0)
+        position.board.sumOf { values[typeOf(it)] * (if (colorOf(it) == WHITE) 1 else -1) }
     }
-    val evalText = when {
-        res == null -> "—"
-        whiteMate > 0 -> "M${(whiteMate + 1) / 2}"
-        whiteMate < 0 -> "-M${(-whiteMate + 1) / 2}"
-        else -> String.format(Locale.US, "%+.2f", whiteCp / 100.0)
-    }
-
     Column(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
-            // ----- Opening line + quick toggles -----
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 4.dp, top = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    openingLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Blue,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onGoTo("openings") }
-                )
-                if (state.progress.running) {
-                    Pill("Analyzing ${state.progress.done}/${state.progress.total}", Blue, Modifier.padding(end = 4.dp))
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val boardSize = minOf(maxWidth, (maxHeight - 222.dp).coerceAtLeast(280.dp))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(36.dp).clickable { onGoTo("openings") }, Alignment.Center) {
+                    Text(opening?.let { "${it.eco}  ·  ${it.name}" } ?: "Analysis Board",
+                        color = accent, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(onClick = { blindfold = !blindfold }, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        if (blindfold) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = if (blindfold) "Show pieces" else "Blindfold mode",
-                        tint = if (blindfold) Blue else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
+                LazyRow(Modifier.fillMaxWidth().height(40.dp), state = list,
+                    verticalAlignment = Alignment.CenterVertically, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                    item {
+                        IconButton({ session.seek(0) }) { Icon(Icons.Default.FirstPage, "Starting position", tint = muted) }
+                    }
+                    itemsIndexed(moves) { i, san ->
+                        if (i % 2 == 0) Text("${i / 2 + 1}.", Modifier.padding(horizontal = 5.dp), color = muted)
+                        val active = i + 1 == session.ply
+                        Text(san, Modifier.clip(RoundedCornerShape(5.dp))
+                            .background(if (active) accent else Color.Transparent)
+                            .clickable { session.seek(i + 1) }.padding(horizontal = 9.dp, vertical = 5.dp),
+                            color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
+                            fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
-                IconButton(onClick = onOpenSettings, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        Icons.Default.Settings,
-                        contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            // ----- Moves strip -----
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (viewPly == 0) BlueDeep else Color.Transparent)
-                        .clickable { viewPly = 0 }
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        "Start",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (viewPly == 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (movesSan.isEmpty()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Play a move on the board to start analyzing",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                } else {
-                    LazyRow(
-                        state = listState,
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        itemsIndexed(movesSan) { i, san ->
-                            val current = viewPly == i + 1
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { viewPly = i + 1 }
-                                    .padding(horizontal = 3.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (i % 2 == 0) {
-                                    Text(
-                                        "${i / 2 + 1}.",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(end = 3.dp)
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(if (current) BlueDeep else Color.Transparent)
-                                        .padding(horizontal = 6.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        san,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (current) Color.White else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
+                Column(Modifier.width(boardSize)) {
+                    SideLabel(top, position.side, material, result)
+                    StandardBoard(position, Modifier.fillMaxWidth(), session.selected,
+                        legal.filter { it.from == session.selected }.map { it.to }.toSet(),
+                        entry.move, check, session.flipped, blind, paletteFor(state.settings.boardTheme)) { sq ->
+                        if (result == null) {
+                            val options = legal.filter { it.from == session.selected && it.to == sq }
+                            when (options.size) {
+                                0 -> session.selected = sq.takeIf { it != session.selected && colorOf(position.board[it]) == position.side }
+                                1 -> session.play(options.first())
+                                else -> promotions = options
                             }
                         }
                     }
+                    SideLabel(1 - top, position.side, material, result)
                 }
-            }
-
-            // ----- Opponent bar -----
-            PlayerStrip(
-                side = topSide,
-                sub = when {
-                    result == "1-0" -> "White wins"
-                    result == "0-1" -> "Black wins"
-                    result == "1/2-1/2" -> "Draw"
-                    !atLive -> "Viewing move ${viewPly} of ${movesSan.size}"
-                    else -> if (liveState.side == topSide) "To move" else "Waiting"
-                },
-                active = result == null && atLive && liveState.side == topSide,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-
-            // ----- Board -----
-            StandardBoard(
-                state = viewState,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(horizontal = 8.dp)
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth(),
-                selected = if (atLive) selected else null,
-                legalTargets = legalTargets,
-                lastMove = if (viewPly > 0) moves.getOrNull(viewPly - 1) else null,
-                checkSquare = checkSq,
-                flipped = flipped,
-                blindfold = blindfold,
-                palette = palette,
-                onSquareTap = { onSquareTap(it) }
-            )
-
-            // ----- Player bar -----
-            PlayerStrip(
-                side = bottomSide,
-                sub = when {
-                    atLive && !blindfold -> "Pieces shown"
-                    atLive && blindfold -> "Blindfold on"
-                    else -> "Tap the board to return to the live position"
-                },
-                active = result == null && atLive && bottomState.side == bottomSide,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-
-            // ----- Engine panel -----
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                ScoreBar(whiteWinPct, evalText)
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                            .clickable { engineOn = !engineOn },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (engineOn) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (engineOn) "Pause engine" else "Start engine",
-                            tint = Blue,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        val line = when {
-                            !engineOn -> "Engine paused — tap ▶ to analyze this position"
-                            result != null -> "Game over — ${resultLabel(result)}"
-                            res == null || thinking -> "Engine thinking…"
-                            pvSan.isEmpty() -> "No line available"
-                            else -> pvSan.joinToString(" ")
+                Row(Modifier.fillMaxWidth().padding(start = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).height(24.dp), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            drawRect(Color(0xFF483D41))
+                            drawRect(Color(0xFFE7DFDE), size = Size(size.width * percent / 100, size.height))
+                            for (i in 1..9) {
+                                val x = size.width * i / 10
+                                drawLine(Blue, Offset(x, 0f), Offset(x, 5.dp.toPx()), if (i == 5) 3.dp.toPx() else 1.dp.toPx())
+                            }
                         }
-                        Text(
-                            line,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (res != null && engineOn) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            when {
-                                !engineOn -> "Depth ${AnalysisEngine.depthForTime(state.settings.analysisMs)} · ${state.settings.analysisMs} ms"
-                                res == null -> "Searching ${AnalysisEngine.depthForTime(state.settings.analysisMs)} plies"
-                                else -> "Depth ${res.depth} · ${res.nodes} nodes · ${engineMs} ms · ${res.bestMove?.let { liveState.moveToSan(it) } ?: "—"}"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Text(score, Modifier.background(PanelInk, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp),
+                            color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                    IconButton({ session.running = !session.running }, enabled = result == null) {
+                        Icon(if (session.running) Icons.Default.PauseCircle else Icons.Default.PlayCircle,
+                            if (session.running) "Pause engine" else "Start engine", Modifier.size(32.dp), tint = accent)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(horizontal = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(when {
+                        result != null -> if (check != null) "Checkmate" else "Draw"
+                        !session.running -> "Engine paused"
+                        else -> evaluation?.notation ?: "Analyzing…"
+                    }, Modifier.weight(1f), fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (engine != null) Text("Depth ${engine.depth}  ·  ${percent.toInt()}% White", color = muted, fontSize = 12.sp)
+                }
+                if (state.queue.isNotEmpty() || state.progress.running) {
+                    TextButton({ onGoTo("library") }) { Text("Analysis queue · ${state.queue.size} remaining") }
+                }
+            }
+        }
+        BoardBottomBar(onOpenDrawer, { session.flipped = !session.flipped },
+            { session.seek(session.ply - 1) }, { session.seek(session.ply + 1) }, { menu = true },
+            session.ply > 0, session.ply < moves.size, light)
+    }
+    if (promotions.isNotEmpty()) {
+        AlertDialog(onDismissRequest = { promotions = emptyList() }, title = { Text("Promote pawn") },
+            text = { Column { promotions.forEach { move ->
+                TextButton({ session.play(move) }) {
+                    Text(when (move.promo) { QUEEN -> "Queen"; ROOK -> "Rook"; BISHOP -> "Bishop"; else -> "Knight" })
+                }
+            } } }, confirmButton = {})
+    }
+    if (menu) ModalBottomSheet(onDismissRequest = { menu = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            val actions = listOf(
+                DrawerEntry("reset", "Reset board", "", Icons.Default.Refresh),
+                DrawerEntry("blind", if (blind) "Show pieces" else "Blindfold mode", "", Icons.Default.Visibility),
+                DrawerEntry("last", "Last move", "", Icons.Default.LastPage)
+            ) + (DRAWER_TOOLS + DRAWER_APP).filter { it.key !in setOf("board", "about") }
+            actions.chunked(3).forEach { group ->
+                Row(Modifier.fillMaxWidth()) {
+                    group.forEach { action ->
+                        Column(Modifier.weight(1f).clickable {
+                            menu = false
+                            when (action.key) {
+                                "reset" -> session.reset()
+                                "blind" -> blind = !blind
+                                "last" -> session.seek(moves.size)
+                                else -> onGoTo(action.key)
+                            }
+                        }.padding(vertical = 15.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(action.icon, null, tint = accent)
+                            Spacer(Modifier.height(6.dp))
+                            Text(action.title, fontSize = 12.sp)
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-        }
-
-        // ----- Bottom action bar -----
-        BoardBottomBar(
-            onMenu = onOpenDrawer,
-            onFlip = { flipped = !flipped },
-            onPrev = { if (viewPly > 0) { viewPly -= 1; selected = null } },
-            onNext = { if (viewPly < liveIndex) { viewPly += 1; selected = null } },
-            onMore = { showMore = true },
-            prevEnabled = viewPly > 0,
-            nextEnabled = viewPly < liveIndex,
-            light = light
-        )
-    }
-
-    // ----- Promotion picker -----
-    val pending = promotionPending
-    if (pending != null) {
-        val prompts = listOf(QUEEN to "Queen", ROOK to "Rook", BISHOP to "Bishop", KNIGHT to "Knight")
-        AlertDialog(
-            onDismissRequest = { promotionPending = null },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("Promote pawn") },
-            text = {
-                Column {
-                    prompts.forEach { (type, label) ->
-                        TextButton(onClick = {
-                            val st = liveState
-                            val mv = st.legalMoves().firstOrNull { it.from == pending.first && it.to == pending.second && it.promo == type }
-                            promotionPending = null
-                            if (mv != null) makeMove(mv)
-                        }) { Text(label) }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { promotionPending = null }) { Text("Cancel") }
-            }
-        )
-    }
-
-    // ----- More options sheet -----
-    if (showMore) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showMore = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ) {
-            Column(Modifier.padding(bottom = 22.dp)) {
-                SheetRow(Icons.Default.CloudDownload, "Import games", "Chess.com, Lichess or pasted PGN") {
-                    showMore = false
-                    onGoTo("analyze")
-                }
-                SheetRow(Icons.Default.Folder, "Games archive", "Browse games and deep reports") {
-                    showMore = false
-                    onGoTo("library")
-                }
-                SheetRow(Icons.Default.MenuBook, "Openings", "90 lines and traps to explore") {
-                    showMore = false
-                    onGoTo("openings")
-                }
-                SheetRow(Icons.Default.Extension, "Puzzles", "Tactics training with streaks") {
-                    showMore = false
-                    onGoTo("puzzles")
-                }
-                SheetRow(Icons.Default.BarChart, "Statistics", "Results, accuracy and openings") {
-                    showMore = false
-                    onGoTo("stats")
-                }
-                SheetRow(Icons.Default.Widgets, "4-Player Quadra", "Free-for-all on the 14×14 board") {
-                    showMore = false
-                    onGoTo("fourplayer")
-                }
-                SheetRow(
-                    if (blindfold) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                    if (blindfold) "Show pieces" else "Blindfold mode",
-                    "Hide pieces and analyze from memory"
-                ) {
-                    blindfold = !blindfold
-                    showMore = false
-                }
-                SheetRow(Icons.Default.Refresh, "Reset board", "Clear all moves and start fresh") {
-                    resetBoard()
-                    showMore = false
-                }
-                SheetRow(Icons.Default.Settings, "Settings", "Profile, engine, board and data") {
-                    showMore = false
-                    onGoTo("settings")
-                }
-            }
-        }
-    }
-}
-
-private fun resultLabel(result: String): String = when (result) {
-    "1-0" -> "White wins"
-    "0-1" -> "Black wins"
-    "1/2-1/2" -> "Draw"
-    else -> result
-}
-
-@Composable
-private fun PlayerStrip(
-    side: Int,
-    sub: String,
-    active: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val name = if (side == WHITE) "White" else "Black"
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(if (side == WHITE) Color(0xFFF1EDE7) else Color(0xFF2A2A2E))
-                .border(1.dp, Hairline, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "K",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (side == WHITE) Color(0xFF1B1815) else Cream
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
-            Text(
-                sub,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (active) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(Blue))
-            Spacer(Modifier.width(5.dp))
-            Text("to move", style = MaterialTheme.typography.labelSmall, color = Blue)
         }
     }
 }
 
 @Composable
-private fun ScoreBar(whitePct: Double, evalText: String) {
-    val frac = (whitePct / 100.0).coerceIn(0.0, 1.0).toFloat()
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "WHITE ${whitePct.toInt()}%",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                "${100 - whitePct.toInt()}% BLACK",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(PanelInk)
-                    .border(1.dp, Hairline, RoundedCornerShape(6.dp))
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val fw = max(6f, size.width * frac)
-                    drawRect(Blue, size = Size(fw, size.height))
-                    for (q in listOf(0.25f, 0.5f, 0.75f)) {
-                        drawLine(
-                            Cream.copy(alpha = if (q == 0.5f) 0.55f else 0.25f),
-                            Offset(size.width * q, 0f),
-                            Offset(size.width * q, size.height),
-                            strokeWidth = if (q == 0.5f) 2f else 1.2f
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(
-                evalText,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = BlueBright,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                modifier = Modifier.widthIn(min = 52.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun SheetRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+private fun SideLabel(side: Int, turn: Int, difference: Int, result: String?) {
+    val gain = if (side == WHITE) difference else -difference
+    Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (side == WHITE) "White" else "Black", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        if (gain > 0) Text("  +$gain", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.weight(1f))
+        if (side == turn && result == null) Text("To move", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
     }
 }

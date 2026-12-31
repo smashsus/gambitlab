@@ -51,7 +51,7 @@ fun AboutScreen() {
             Spacer(Modifier.size(14.dp))
             Column {
                 Text("GambitLab", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                Text("Version 1.1.0 · GNU GPL-3.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Version 1.2.0 · GNU GPL-3.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -114,7 +114,7 @@ fun AboutScreen() {
             Text("Source", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(6.dp))
             Text(
-                "github.com/smassus/gambitlab",
+                "github.com/smashsus/gambitlab",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Blue,
                 fontWeight = FontWeight.SemiBold

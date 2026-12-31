@@ -6,12 +6,12 @@ GambitLab is a clean-room Kotlin + Jetpack Compose app with a pure-Kotlin chess 
 
 ## Install
 
-Download the latest APK from the [releases page](https://github.com/smassus/gambitlab/releases). Requires Android 8.0+ (API 26). Builds are produced by GitHub Actions — nothing is compiled on your device.
+Download the latest APK from the [releases page](https://github.com/smashsus/gambitlab/releases). Requires Android 8.0+ (API 26). Builds are produced by GitHub Actions — nothing is compiled on your device.
 
 ## Features
 
 - **Analysis Board (home)** — play moves freely on the board with a live engine line, score bar with win probability, opening detection, move strip you can step through, blindfold toggle, and the bottom bar (drawer menu, flip, previous/next move, more). The "more" sheet collects imports, openings, puzzles, statistics, Quadra, reset and settings.
-- **Drawer navigation** — Analysis Board, Play Chess, Analyze Game, Games Archive, Openings, Puzzles, Statistics, 4-Player Quadra, Settings, About. Same tool set as Chessis, with the Pro entry replaced by "Free forever".
+- **Drawer navigation** — Analysis Board, Play Chess, Analyze Game, Games Archive, Openings, Puzzles, Statistics, 4-Player Quadra, Settings, About.
 - **Background analysis queue** — queue one or many games; a `WorkManager` `CoroutineWorker` analyzes them in the background with a time budget and resumes where it left off. A notification fires when reports are ready.
 - **Deep game report** — per-move accuracy, centipawn loss, best/excellent/good/inaccuracy/mistake/blunder counts, phase accuracy (opening/middlegame/endgame), evaluation graph, key moments, and a move list you can step through on the board.
 - **Multi-game analysis** — select many games in the library and analyze them in one go; reports are stored per game.
@@ -40,7 +40,7 @@ Download the latest APK from the [releases page](https://github.com/smassus/gamb
 - **Analysis** (`core/Analysis.kt`): runs the engine over every position, converts scores to win-percent accuracy, classifies each move by centipawn loss, builds the eval graph and phase accuracy, and detects key moments.
 - **Storage** (`data/GameStore.kt`): JSON files in the app's private storage (`games.json`, `reports.json`, `settings.json`, `queue.json`, `puzzles.json`); exposed as a `StateFlow`. Nothing leaves the device except read-only Chess.com API requests.
 - **Background work** (`work/AnalysisWorker.kt`): unique `OneTimeWorkRequest` under WorkManager, 8-minute budget per run with linear backoff retry.
-- **UI** (`ui/`): Compose Material 3 with a warm procedural wood backdrop, charcoal panels, blue `#58A6FF` accent and cream text (plus a light parchment theme). `Shell.kt` holds the wood background, top bar, pill buttons, drawer and board bottom bar; `BoardScreen.kt` is the analysis-board home; `Components.kt` holds the Canvas board (Unicode glyphs, selection and legal-move hints, last-move/check highlights, blindfold), chess.com-style classification colours, eval graph, accuracy gauges and W/D/L bars.
+- **UI** (`ui/`): Compose Material 3 with a procedural wood backdrop and optional light theme. Standard boards use original vector pieces and coordinates that follow board orientation. The engine evaluates the displayed position. Playing a different move from history replaces the continuation.
 
 ## Build from source
 
