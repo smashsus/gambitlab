@@ -128,30 +128,54 @@ internal fun BoardScreen(
     }
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val boardSize = minOf(maxWidth, (maxHeight - 222.dp).coerceAtLeast(280.dp))
+            val boardSize = minOf(maxWidth, (maxHeight - 286.dp).coerceAtLeast(260.dp))
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().height(36.dp).clickable { onGoTo("openings") }, Alignment.Center) {
-                    Text(opening?.let { "${it.eco}  ·  ${it.name}" } ?: "Analysis Board",
-                        color = accent, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.fillMaxWidth().height(38.dp).clickable { onGoTo("openings") }, Alignment.Center) {
+                    Text(opening?.let { "${it.eco}: ${it.name}" } ?: "Analysis Board",
+                        color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                LazyRow(Modifier.fillMaxWidth().height(40.dp), state = list,
-                    verticalAlignment = Alignment.CenterVertically, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                LazyRow(Modifier.fillMaxWidth().height(46.dp), state = list,
+                    verticalAlignment = Alignment.CenterVertically, contentPadding = PaddingValues(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     item {
-                        IconButton({ session.seek(0) }) { Icon(Icons.Default.FirstPage, "Starting position", tint = muted) }
+                        Box(
+                            Modifier.size(34.dp).clip(RoundedCornerShape(7.dp)).background(Color(0x5520150C))
+                                .clickable { session.seek(0) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.FirstPage, "Starting position", tint = if (session.ply == 0) Blue else Cream, modifier = Modifier.size(20.dp))
+                        }
                     }
                     itemsIndexed(moves) { i, san ->
-                        if (i % 2 == 0) Text("${i / 2 + 1}.", Modifier.padding(horizontal = 5.dp), color = muted)
-                        val active = i + 1 == session.ply
-                        Text(san, Modifier.clip(RoundedCornerShape(5.dp))
-                            .background(if (active) accent else Color.Transparent)
-                            .clickable { session.seek(i + 1) }.padding(horizontal = 9.dp, vertical = 5.dp),
-                            color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
-                            fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        val plyNo = i + 1
+                        val active = plyNo == session.ply
+                        val last = plyNo == moves.size
+                        val paired = !active && plyNo > 0 && session.ply > 0 && (plyNo - 1) / 2 == (session.ply - 1) / 2
+                        if (i % 2 == 0) {
+                            Text("${i / 2 + 1}.", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        }
+                        val bg = when {
+                            active -> ActionBlue
+                            last -> LimeMove
+                            paired -> Color(0x55335E28)
+                            else -> Color(0x5520150C)
+                        }
+                        val fg = when {
+                            active -> Color.White
+                            last -> Color(0xFF12230C)
+                            paired -> Color(0xFFBFE0AE)
+                            else -> Color(0xFFCFE0C6)
+                        }
+                        Text(san, Modifier.clip(RoundedCornerShape(7.dp))
+                            .background(bg)
+                            .clickable { session.seek(plyNo) }.padding(horizontal = 11.dp, vertical = 6.dp),
+                            color = fg, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                     }
                 }
                 Column(Modifier.width(boardSize)) {
-                    SideLabel(top, position.side, material, result)
+                    SideLabel(top, position.side, material, result, highlight = true)
                     StandardBoard(position, Modifier.fillMaxWidth(), session.selected,
                         legal.filter { it.from == session.selected }.map { it.to }.toSet(),
                         entry.move, check, session.flipped, blind, paletteFor(state.settings.boardTheme)) { sq ->
@@ -164,37 +188,81 @@ internal fun BoardScreen(
                             }
                         }
                     }
-                    SideLabel(1 - top, position.side, material, result)
+                    SideLabel(1 - top, position.side, material, result, highlight = false)
                 }
-                Row(Modifier.fillMaxWidth().padding(start = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).height(24.dp), contentAlignment = Alignment.Center) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).height(26.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             drawRect(Color(0xFF483D41))
                             drawRect(Color(0xFFE7DFDE), size = Size(size.width * percent / 100, size.height))
                             for (i in 1..9) {
                                 val x = size.width * i / 10
-                                drawLine(Blue, Offset(x, 0f), Offset(x, 5.dp.toPx()), if (i == 5) 3.dp.toPx() else 1.dp.toPx())
+                                drawLine(ActionBlue, Offset(x, 0f), Offset(x, 5.dp.toPx()), if (i == 5) 3.dp.toPx() else 1.dp.toPx())
                             }
                         }
-                        Text(score, Modifier.background(PanelInk, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp),
-                            color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            when {
+                                engine != null -> "$score  (depth: ${engine.depth})"
+                                result != null -> score
+                                else -> "…"
+                            },
+                            color = ActionBlue, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                            modifier = Modifier.background(Color(0xCC1A1D22), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp)
+                        )
                     }
-                    IconButton({ session.running = !session.running }, enabled = result == null) {
-                        Icon(if (session.running) Icons.Default.PauseCircle else Icons.Default.PlayCircle,
-                            if (session.running) "Pause engine" else "Start engine", Modifier.size(32.dp), tint = accent)
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(if (result == null) ActionBlue else PanelRaised)
+                            .clickable(enabled = result == null) { session.running = !session.running },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (session.running) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (session.running) "Pause engine" else "Start engine",
+                            tint = if (result == null) Color.White else muted, modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
-                Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(horizontal = 7.dp),
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
+                    if (engine != null && result == null) {
+                        Text(score, color = Blue, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Spacer(Modifier.width(10.dp))
+                    }
                     Text(when {
                         result != null -> if (check != null) "Checkmate" else "Draw"
                         !session.running -> "Engine paused"
                         else -> evaluation?.notation ?: "Analyzing…"
-                    }, Modifier.weight(1f), fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (engine != null) Text("Depth ${engine.depth}  ·  ${percent.toInt()}% White", color = muted, fontSize = 12.sp)
+                    }, Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.Medium, color = Cream,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                // Same action island as the reference: primary report pill, tonal archive pill, round settings.
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(
+                        text = "Analyze game",
+                        onClick = { onGoTo("analyze") },
+                        icon = Icons.Default.Search,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TonalPill(
+                        text = "Games archive",
+                        onClick = { onGoTo("library") },
+                        icon = Icons.Default.Folder,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        Modifier.size(42.dp).clip(CircleShape).background(Color(0xCC232830))
+                            .border(1.dp, Hairline, CircleShape).clickable { onGoTo("settings") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Settings, "Settings", tint = Cream, modifier = Modifier.size(21.dp))
+                    }
                 }
                 if (state.queue.isNotEmpty() || state.progress.running) {
-                    TextButton({ onGoTo("library") }) { Text("Analysis queue · ${state.queue.size} remaining") }
+                    TextButton({ onGoTo("library") }) {
+                        Text("Analysis queue · ${state.queue.size} remaining", color = Blue)
+                    }
                 }
             }
         }
@@ -242,12 +310,28 @@ internal fun BoardScreen(
 }
 
 @Composable
-private fun SideLabel(side: Int, turn: Int, difference: Int, result: String?) {
+private fun SideLabel(side: Int, turn: Int, difference: Int, result: String?, highlight: Boolean) {
     val gain = if (side == WHITE) difference else -difference
-    Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (side == WHITE) "White" else "Black", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        if (gain > 0) Text("  +$gain", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val nameColor = if (highlight) Blue else Cream
+    val pieceGlyphs = if (gain > 0) {
+        val v = gain
+        buildString {
+            val q = v / 9; if (q > 0) append("\u2655".repeat(q.coerceAtMost(3)))
+            val r = (v % 9) / 5; if (r > 0) append("\u2656".repeat(r.coerceAtMost(3)))
+            val b = ((v % 9) % 5) / 3; if (b > 0) append("\u2657".repeat(b.coerceAtMost(3)))
+            val n = (((v % 9) % 5) % 3) / 2; if (n > 0) append("\u2658".repeat(n.coerceAtMost(3)))
+            val p = (((v % 9) % 5) % 3) % 2; if (p > 0) append("\u2659".repeat(p))
+        }
+    } else ""
+    Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (side == WHITE) "White" else "Black", color = nameColor, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        if (gain > 0) {
+            Spacer(Modifier.width(10.dp))
+            Text(pieceGlyphs, color = if (gain > 0) Rose else Cream, fontSize = 16.sp)
+            Spacer(Modifier.width(6.dp))
+            Text("+$gain", color = Cream, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
         Spacer(Modifier.weight(1f))
-        if (side == turn && result == null) Text("To move", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+        if (side == turn && result == null) Text("To move", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }

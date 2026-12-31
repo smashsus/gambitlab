@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,38 +68,55 @@ fun Modifier.woodBackground(light: Boolean = false): Modifier = drawBehind {
     if (light) {
         drawRect(Brush.verticalGradient(listOf(Color(0xFFF7EFE2), Color(0xFFEFE3D0), Color(0xFFE6D6BF))))
     } else {
-        drawRect(Brush.verticalGradient(listOf(WoodMid, Color(0xFF1B140E), WoodDeep)))
+        // Warm walnut planks like the reference app: mid-brown around the board, darker at the edges.
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF6A4425), Color(0xFF5D3A1E), Color(0xFF4E2F17), Color(0xFF40260F))))
     }
-    val plankH = 128.dp.toPx()
+    val plankH = 92.dp.toPx()
     val rnd = Random(41)
-    val seam = if (light) Color(0x223A2A18) else Color(0x77000000)
-    val seamHi = if (light) Color(0x66FFFFFF) else Color(0x1AFFFFFF)
+    // Individual plank tone shifts so rows read as separate boards.
+    var row = 0
     var y = 0f
     while (y < h) {
-        drawLine(seam, Offset(0f, y), Offset(w, y), strokeWidth = 2f)
-        drawLine(seamHi, Offset(0f, y + 2.5f), Offset(w, y + 2.5f), strokeWidth = 1f)
-        y += plankH
-    }
-    val grain = if (light) Color(0xFF7A5C3A) else Color(0xFFD9B48A)
-    for (i in 0 until 360) {
-        val sy = rnd.nextFloat() * h
-        val sx = rnd.nextFloat() * w
-        val len = (0.08f + rnd.nextFloat() * 0.34f) * w
-        val alpha = if (light) 0.04f + rnd.nextFloat() * 0.05f else 0.025f + rnd.nextFloat() * 0.05f
-        val bend = 7.dp.toPx() * kotlin.math.sin(sy / plankH * 8f)
-        val path = androidx.compose.ui.graphics.Path().apply {
-            moveTo(sx - len, sy)
-            cubicTo(sx - len / 2, sy + bend, sx, sy - bend, sx + len, sy)
+        val tone = rnd.nextFloat()
+        val shade = if (light) Color(0xFF8A6842) else if (tone > 0.5f) Color(0xFF2A170A) else Color(0xFF93653A)
+        drawRect(shade.copy(alpha = if (light) 0.05f + tone * 0.05f else 0.10f + tone * 0.10f), Offset(0f, y), Size(w, plankH))
+        // Grain lines for this plank.
+        val lines = 15
+        for (i in 0 until lines) {
+            val gy = y + (i + rnd.nextFloat()) * plankH / lines
+            val amp = (2f + rnd.nextFloat() * 7f) * density
+            val lightLine = rnd.nextBoolean()
+            val color = if (lightLine) Color(0xFFD8AE7C) else Color(0xFF2B180B)
+            val alpha = if (light) 0.06f else if (lightLine) 0.06f + rnd.nextFloat() * 0.09f else 0.10f + rnd.nextFloat() * 0.16f
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, gy)
+                var x = 0f
+                while (x < w) {
+                    val nx = x + w / 5f
+                    cubicTo(x + w / 10f, gy + amp * kotlin.math.sin((x + row * 37f) / 61f),
+                        nx - w / 10f, gy + amp * kotlin.math.cos((nx + row * 19f) / 71f), nx, gy + amp * 0.4f * kotlin.math.sin(nx / 43f))
+                    x = nx
+                }
+            }
+            drawPath(path, color.copy(alpha = alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(0.8f + rnd.nextFloat() * 1.6f))
         }
-        drawPath(path, grain.copy(alpha = alpha * 0.65f),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(1f + rnd.nextFloat() * 2f))
+        // Dark seam plus a thin lit lip below it.
+        drawLine(if (light) Color(0x223A2A18) else Color(0x99000000), Offset(0f, y), Offset(w, y), strokeWidth = 2.5f)
+        drawLine(if (light) Color(0x66FFFFFF) else Color(0x22F5D6A8), Offset(0f, y + 2.5f), Offset(w, y + 2.5f), strokeWidth = 1f)
+        y += plankH
+        row++
+    }
+    // A few knots for character.
+    if (!light) for (k in 0 until 3) {
+        val kx = rnd.nextFloat() * w
+        val ky = rnd.nextFloat() * h
+        for (ring in 3 downTo 1) {
+            drawOval(Color(0xFF2A170A).copy(alpha = 0.16f), Offset(kx - ring * 5.dp.toPx(), ky - ring * 3.dp.toPx()),
+                Size(ring * 10.dp.toPx(), ring * 6.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f))
+        }
     }
     drawRect(
-        Brush.radialGradient(
-            colors = listOf(Color.Transparent, if (light) Color(0x22000000) else Color(0x66000000)),
-            center = Offset(w / 2f, h * 0.42f),
-            radius = maxOf(w, h) * 0.78f
-        )
+        Brush.verticalGradient(listOf(Color(0x22000000), Color.Transparent, Color(0x33000000)))
     )
 }
 

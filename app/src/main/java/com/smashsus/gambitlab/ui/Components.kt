@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -41,8 +42,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.smashsus.gambitlab.core.BLACK
 import com.smashsus.gambitlab.core.ChessState
 import com.smashsus.gambitlab.core.FP_SIZE
@@ -391,6 +395,8 @@ fun StatTile(
 }
 
 fun classificationColor(cls: String, @Suppress("UNUSED_PARAMETER") scheme: ColorScheme): Color = when (cls) {
+    "brilliant" -> Color(0xFF24A993)
+    "great" -> Color(0xFF409BC5)
     "best" -> BestGreen
     "excellent" -> ExcellentGreen
     "good" -> GoodGrey
@@ -402,51 +408,87 @@ fun classificationColor(cls: String, @Suppress("UNUSED_PARAMETER") scheme: Color
 }
 
 fun classificationLabel(cls: String): String = when (cls) {
+    "brilliant" -> "Genius"
+    "great" -> "Sharp"
     "best" -> "Best"
     "excellent" -> "Excellent"
     "good" -> "Good"
     "inaccuracy" -> "Inaccuracy"
     "mistake" -> "Mistake"
     "blunder" -> "Blunder"
+    "book" -> "Book"
     else -> cls
+}
+
+fun classificationBadge(cls: String): String = when (cls) {
+    "brilliant" -> "!!"
+    "great" -> "!"
+    "best" -> "\u2605"
+    "excellent" -> "\u2713"
+    "good" -> "\u2713"
+    "inaccuracy" -> "?!"
+    "mistake" -> "?"
+    "blunder" -> "??"
+    "book" -> "\uD83D\uDCD6"
+    else -> "\u2713"
 }
 
 /** Evaluation graph from the white point of view. Positive = white better. */
 @Composable
-fun EvalGraph(values: List<Int>, modifier: Modifier = Modifier) {
-    val lineColor = BlueBright
-    val positive = Blue
-    val negative = Rose
-    val grid = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(modifier = modifier) {
+fun EvalGraph(
+    values: List<Int>,
+    modifier: Modifier = Modifier,
+    markers: List<Pair<Int, String>> = emptyList(),
+    currentPly: Int = -1
+) {
+    val lineColor = Blue
+    val grid = Color(0xFF8B98A6)
+    val markerColors = markers.map { classificationColor(it.second, MaterialTheme.colorScheme) }
+    val badges = markers.map { classificationBadge(it.second) }
+    val labelStyle = TextStyle(color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+    Canvas(modifier = modifier.clip(RoundedCornerShape(12.dp))) {
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
+        drawRect(GraphBottom)
+        drawRect(Brush.verticalGradient(listOf(GraphTop, Color(0xFF1A232B))), size = Size(w, h * 0.5f))
         val mid = h / 2f
-        drawLine(grid.copy(alpha = 0.35f), Offset(0f, mid), Offset(w, mid), strokeWidth = 1.5f)
-        if (values.size < 2) {
-            drawLine(grid.copy(alpha = 0.5f), Offset(0f, mid), Offset(w, mid), strokeWidth = 2f, cap = StrokeCap.Round)
-            return@Canvas
+        val top = 14.dp.toPx()
+        val bottom = h - 8.dp.toPx()
+        val usable = (bottom - top) / 2f
+        drawLine(grid.copy(alpha = 0.35f), Offset(0f, mid), Offset(w, mid), strokeWidth = 1.2f)
+        val n = max(1, values.size - 1)
+        fun xOf(i: Int) = w * i / n
+        fun yOf(v: Int) = mid - (v.coerceIn(-1000, 1000) / 1000f) * usable
+        // Phase boundaries: opening / middlegame / endgame.
+        for (ply in listOf(20, 60)) if (ply < n) {
+            drawLine(grid.copy(alpha = 0.45f), Offset(xOf(ply), 0f), Offset(xOf(ply), h), strokeWidth = 1.2f,
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5f, 6f)))
         }
-        val n = values.size - 1
-        val barW = w / n
-        for (i in 0..n) {
-            val v = values[i].coerceIn(-800, 800) / 800f
-            val x = i * barW
-            val bh = abs(v) * (h / 2f - 4f)
-            if (v >= 0) {
-                drawRect(positive.copy(alpha = 0.42f), Offset(x, mid - bh), Size(max(1.2f, barW), bh))
-            } else {
-                drawRect(negative.copy(alpha = 0.38f), Offset(x, mid), Size(max(1.2f, barW), bh))
-            }
+        val path = androidx.compose.ui.graphics.Path()
+        values.forEachIndexed { i, v ->
+            val x = xOf(i)
+            val y = yOf(v)
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        var prev = Offset(0f, mid)
-        for (i in 0..n) {
-            val v = values[i].coerceIn(-800, 800) / 800f
-            val cur = Offset(i * barW, mid - v * (h / 2f - 4f))
-            if (i > 0) drawLine(lineColor, prev, cur, strokeWidth = 2.2f, cap = StrokeCap.Round)
-            prev = cur
+        if (values.size >= 2) drawPath(path, lineColor, style = Stroke(2.4f, join = androidx.compose.ui.graphics.StrokeJoin.Round, cap = StrokeCap.Round))
+        if (currentPly >= 0 && currentPly <= n) {
+            drawLine(Color(0xFFB9C4CE), Offset(xOf(currentPly), 0f), Offset(xOf(currentPly), h), strokeWidth = 2.dp.toPx())
         }
+        markers.forEachIndexed { idx, (ply, _) ->
+            if (ply !in 0..n) return@forEachIndexed
+            val x = xOf(ply)
+            val y = yOf(values.getOrElse(ply) { 0 }).coerceIn(top, bottom)
+            val r = 8.5.dp.toPx()
+            drawLine(Color(0x99FFFFFF), Offset(x, y), Offset(x, if (y > mid) bottom else top), strokeWidth = 1f)
+            drawCircle(markerColors[idx], r * 1.15f, Offset(x, y))
+            val layout = textMeasurer.measure(badges[idx], labelStyle)
+            drawText(layout, topLeft = Offset(x - layout.size.width / 2f, y - layout.size.height / 2f))
+        }
+        // Side labels.
+        drawText(textMeasurer.measure("White", TextStyle(color = Color(0xFFE9EDF1), fontSize = 13.sp, fontWeight = FontWeight.Bold)), topLeft = Offset(8.dp.toPx(), 6.dp.toPx()))
+        drawText(textMeasurer.measure("Black", TextStyle(color = Color(0xFFE9EDF1), fontSize = 13.sp, fontWeight = FontWeight.Bold)), topLeft = Offset(8.dp.toPx(), mid + 5.dp.toPx()))
     }
 }
 
