@@ -70,9 +70,9 @@ fun TrainScreen(state: AppState) {
         return
     }
 
-    val palette = paletteFor(state.settings.boardTheme)
     val puzzles = PuzzleBank.puzzles
     val progress = state.puzzles
+    val openingResults = remember(query, tab) { OpeningBook.search(query) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -144,15 +144,14 @@ fun TrainScreen(state: AppState) {
                         shape = RoundedCornerShape(16.dp)
                     )
                 }
-                val results = remember(query) { OpeningBook.search(query) }
-                if (results.isEmpty()) {
+                if (openingResults.isEmpty()) {
                     item {
                         InfoCard {
                             Text("No openings matched \"$query\".", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                items(results, key = { it.eco + it.name + it.moves.joinToString() }) { o ->
+                items(openingResults, key = { it.eco + it.name + it.moves.joinToString() }) { o ->
                     OpeningRow(o) { activeLine = o }
                 }
             }
