@@ -215,7 +215,7 @@ fun TonalPill(
 }
 
 @Composable
-private fun BoardBarButton(
+private fun RowScope.BoardBarButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
