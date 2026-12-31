@@ -349,7 +349,7 @@ fun GambitDrawer(
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
             Text("GambitLab", style = MaterialTheme.typography.displaySmall, color = Cream)
             Spacer(Modifier.height(2.dp))
-            Text("Chess improvement lab · v1.0.0", style = MaterialTheme.typography.bodySmall, color = CreamDim)
+            Text("Chess improvement lab · v1.1.0", style = MaterialTheme.typography.bodySmall, color = CreamDim)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
