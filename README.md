@@ -40,7 +40,7 @@ Download the latest APK from the [releases page](https://github.com/smashsus/gam
 - **Analysis** (`core/Analysis.kt`): runs the engine over every position, converts scores to win-percent accuracy, classifies each move by centipawn loss, builds the eval graph and phase accuracy, and detects key moments.
 - **Storage** (`data/GameStore.kt`): JSON files in the app's private storage (`games.json`, `reports.json`, `settings.json`, `queue.json`, `puzzles.json`); exposed as a `StateFlow`. Nothing leaves the device except read-only Chess.com API requests.
 - **Background work** (`work/AnalysisWorker.kt`): unique `OneTimeWorkRequest` under WorkManager, 8-minute budget per run with linear backoff retry.
-- **UI** (`ui/`): Compose Material 3 with a procedural wood backdrop and optional light theme. Standard boards use original vector pieces and coordinates that follow board orientation. The engine evaluates the displayed position. Playing a different move from history replaces the continuation.
+- **UI** (`ui/`): Compose Material 3 with a procedural wood backdrop and optional light theme. Standard boards use original vector pieces and coordinates that follow board orientation. The engine evaluates the displayed position. Playing a different move from history replaces the continuation. Game reports show an evaluation graph with classification markers, phase accuracy bars, accuracy/ACPL/estimated rating summaries and a move-quality table; Settings is a searchable accordion hub.
 
 ## Build from source
 
